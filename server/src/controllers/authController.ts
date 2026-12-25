@@ -16,24 +16,27 @@ import { sendSuccess } from '../utils/response.js';
 const LOGIN_ID_RE = /^[a-zA-Z0-9._@-]{3,80}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const getCookieSecurityOptions = () => {
+  const isProd = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    // Cross-origin Vercel frontend <-> Render backend requires SameSite=None; Secure in production
+    sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
+    secure: isProd,
+    path: '/',
+  };
+};
+
 const setSessionCookie = (res: Response, user: UserRecord): void => {
   const token = signSessionToken({ id: user.id, loginId: user.loginId, role: user.role });
   res.cookie(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
+    ...getCookieSecurityOptions(),
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 };
 
 const clearSessionCookie = (res: Response): void => {
-  res.clearCookie(SESSION_COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-  });
+  res.clearCookie(SESSION_COOKIE_NAME, getCookieSecurityOptions());
 };
 
 const validateStrongPassword = (password: unknown): string => {

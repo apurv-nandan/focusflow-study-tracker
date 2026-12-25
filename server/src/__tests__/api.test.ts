@@ -185,4 +185,33 @@ describe('FocusFlow Express + SQLite REST API & Auth Security', () => {
       .send({ identifier: 'admin', password: 'wrong' });
     expect(blocked.status).toBe(429);
   });
+
+  it('enforces production CORS allowed origins including Vercel subdomains and rejects others with 403', async () => {
+    const prevOrigin = process.env.CLIENT_ORIGIN;
+    process.env.CLIENT_ORIGIN = 'https://focusflow.vercel.app/,https://*.vercel.app';
+    try {
+      const prodApp = createApp(storage);
+      const okExact = await request(prodApp)
+        .get('/health')
+        .set('Origin', 'https://focusflow.vercel.app');
+      expect(okExact.status).toBe(200);
+      expect(okExact.headers['access-control-allow-origin']).toBe('https://focusflow.vercel.app');
+
+      const okWildcard = await request(prodApp)
+        .get('/health')
+        .set('Origin', 'https://preview-123.vercel.app');
+      expect(okWildcard.status).toBe(200);
+
+      const rejected = await request(prodApp)
+        .get('/health')
+        .set('Origin', 'https://evil.example.com');
+      expect(rejected.status).toBe(403);
+    } finally {
+      if (prevOrigin === undefined) {
+        delete process.env.CLIENT_ORIGIN;
+      } else {
+        process.env.CLIENT_ORIGIN = prevOrigin;
+      }
+    }
+  });
 });

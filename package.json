@@ -16,6 +16,7 @@
     "dev:client": "npm run dev --workspace=client",
     "dev:server": "npm run dev --workspace=server",
     "build": "npm run build --workspace=server && npm run build --workspace=client",
+    "start": "npm start --workspace=server",
     "test": "npm test --workspace=server && npm test --workspace=client",
     "lint": "eslint \"client/src/**/*.{ts,tsx}\" \"server/src/**/*.ts\"",
     "format": "prettier --write \"client/src/**/*.{ts,tsx,css}\" \"server/src/**/*.ts\" \"*.{json,md}\"",

@@ -27,7 +27,11 @@ export const getSessionSecret = (secretFileDir?: string): string => {
     return cachedSecret;
   }
 
-  const dir = secretFileDir ?? path.resolve(process.cwd(), 'data');
+  const dir =
+    secretFileDir ??
+    (process.env.DB_PATH
+      ? path.dirname(path.resolve(process.env.DB_PATH))
+      : path.resolve(process.cwd(), 'data'));
   const secretPath = path.join(dir, '.session_secret');
   try {
     if (fs.existsSync(secretPath)) {

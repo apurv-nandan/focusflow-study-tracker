@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: focusflow-api
+    runtime: node
+    plan: starter
+    region: oregon
+    buildCommand: npm install && npm run build --workspace=server
+    startCommand: npm start
+    healthCheckPath: /health
+    disk:
+      name: focusflow-sqlite-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DB_PATH
+        value: /var/data/focusflow.db
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_LOGIN_ID
+        value: admin
+      - key: ADMIN_EMAIL
+        value: admin@focusflow.local
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false

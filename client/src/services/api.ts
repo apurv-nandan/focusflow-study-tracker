@@ -10,8 +10,8 @@ import {
   UserSettings,
 } from '@/types';
 
-const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
-const REQUEST_TIMEOUT_MS = 3500;
+const API_BASE = (import.meta.env.VITE_API_URL ?? '/api').replace(/\/+$/, '');
+const REQUEST_TIMEOUT_MS = 15000;
 
 interface ApiEnvelope<T> {
   success: boolean;
