@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: starter
     region: oregon
-    buildCommand: npm install && npm run build --workspace=server
+    buildCommand: npm install --include=dev && npm run build --workspace=server
     startCommand: npm start
     healthCheckPath: /health
     disk:

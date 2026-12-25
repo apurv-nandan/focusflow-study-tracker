@@ -2,11 +2,11 @@
 
 ## Architecture Summary
 
-| Layer    | Technology                                  | Target Host | Build / Start                                                                  | Output / Storage                                                             |
-| -------- | ------------------------------------------- | ----------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| Frontend | React 19 + Vite + TypeScript + Tailwind CSS | Vercel      | `npm run build --workspace=client`                                             | `client/dist` + browser IndexedDB (`focusflow_db`) + `localStorage`          |
-| Backend  | Node.js + Express + TypeScript              | Render      | Build: `npm install && npm run build --workspace=server`<br>Start: `npm start` | Persistent SQLite (`better-sqlite3`) at `DB_PATH` (`/var/data/focusflow.db`) |
-| CI/CD    | GitHub Actions                              | GitHub      | `.github/workflows/deploy.yml`                                                 | Runs `typecheck`, `lint`, `test`, `build` before deploy                      |
+| Layer    | Technology                                  | Target Host | Build / Start                                                                                | Output / Storage                                                             |
+| -------- | ------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Frontend | React 19 + Vite + TypeScript + Tailwind CSS | Vercel      | `npm run build --workspace=client`                                                           | `client/dist` + browser IndexedDB (`focusflow_db`) + `localStorage`          |
+| Backend  | Node.js + Express + TypeScript              | Render      | Build: `npm install --include=dev && npm run build --workspace=server`<br>Start: `npm start` | Persistent SQLite (`better-sqlite3`) at `DB_PATH` (`/var/data/focusflow.db`) |
+| CI/CD    | GitHub Actions                              | GitHub      | `.github/workflows/deploy.yml`                                                               | Runs `typecheck`, `lint`, `test`, `build` before deploy                      |
 
 ---
 
@@ -53,7 +53,7 @@ Optional secrets to enable automated CLI/webhook deploys from `.github/workflows
 1. Open **Render Dashboard → New → Blueprint** (or **New → Web Service**) and connect `apurv-nandan/focusflow-study-tracker`.
 2. If using a Web Service manually instead of `render.yaml`:
    - **Root Directory**: `.` (repository root)
-   - **Build Command**: `npm install && npm run build --workspace=server`
+   - **Build Command**: `npm install --include=dev && npm run build --workspace=server`
    - **Start Command**: `npm start`
    - **Health Check Path**: `/health`
    - **Persistent Disk**: Mount `/var/data` (1 GB) and set `DB_PATH=/var/data/focusflow.db`.

@@ -22,7 +22,7 @@
     "format": "prettier --write \"client/src/**/*.{ts,tsx,css}\" \"server/src/**/*.ts\" \"*.{json,md}\"",
     "format:check": "prettier --check \"client/src/**/*.{ts,tsx,css}\" \"server/src/**/*.ts\" \"*.{json,md}\"",
     "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=client",
-    "prepare": "husky"
+    "prepare": "husky || true"
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",
