@@ -63,6 +63,20 @@ export const studyRepository = {
         apiService.fetchNotes(),
       ]);
 
+      const remoteSessionIds = new Set((remoteSessions ?? []).map((s) => s.id));
+      const remoteTaskIds = new Set((remoteTasks ?? []).map((t) => t.id));
+      const remoteNoteIds = new Set((remoteNotes ?? []).map((n) => n.id));
+
+      dbSessions
+        .filter((s) => !remoteSessionIds.has(s.id))
+        .forEach((s) => void apiService.syncCreateSession(s));
+      dbTasks
+        .filter((t) => !remoteTaskIds.has(t.id))
+        .forEach((t) => void apiService.syncCreateTask(t));
+      dbNotes
+        .filter((n) => !remoteNoteIds.has(n.id))
+        .forEach((n) => void apiService.syncCreateNote(n));
+
       sessions = mergeById(dbSessions, remoteSessions);
       subjects = mergeById(dbSubjects, remoteSubjects);
       tasks = mergeById(dbTasks, remoteTasks);
