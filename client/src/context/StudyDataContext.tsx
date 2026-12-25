@@ -1,6 +1,8 @@
 import confetti from 'canvas-confetti';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { useSettings } from '@/context/SettingsContext';
+import { apiService } from '@/services/api';
 import { DEFAULT_GOALS } from '@/services/db';
 import { studyRepository } from '@/services/studyRepository';
 import {
@@ -54,6 +56,7 @@ const triggerGoalCelebration = () => {
 
 export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isAuthLoading } = useAuth();
+  const { replaceSettings, resetSettings } = useSettings();
   const [isLoading, setIsLoading] = useState(true);
   const [backendOnline, setBackendOnline] = useState(false);
   const [sessions, setSessions] = useState<PomodoroSession[]>([]);
@@ -65,17 +68,26 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const loadAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const snapshot = await studyRepository.loadSnapshot(Boolean(user));
+      const snapshot = await studyRepository.loadSnapshot(Boolean(user), user?.id);
       setSessions(snapshot.sessions);
       setSubjects(snapshot.subjects);
       setTasks(snapshot.tasks);
       setNotes(snapshot.notes);
       setGoals(snapshot.goals);
       setBackendOnline(snapshot.backendOnline);
+
+      if (!user) {
+        resetSettings({ skipSync: true });
+      } else if (snapshot.backendOnline) {
+        const remoteSettings = await apiService.fetchSettings();
+        if (remoteSettings) {
+          replaceSettings(remoteSettings, { skipSync: true });
+        }
+      }
     } finally {
       setIsLoading(false);
     }
-  }, [user]);
+  }, [replaceSettings, resetSettings, user]);
 
   useEffect(() => {
     if (isAuthLoading) return;

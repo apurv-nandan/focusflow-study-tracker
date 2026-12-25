@@ -100,6 +100,24 @@ describe('FocusFlow Express + SQLite REST API & Auth Security', () => {
     expect(okGoogle.body.data.email).toBe('googleuser@example.com');
     expect(okGoogle.body.data.authProvider).toBe('google');
     expect(okGoogle.body.data.role).toBe('user');
+    expect((await googleAgent.get('/subjects')).body.data).toEqual([]);
+    expect((await googleAgent.get('/sessions')).body.data).toEqual([]);
+    expect((await googleAgent.get('/tasks')).body.data).toEqual([]);
+    expect((await googleAgent.get('/notes')).body.data).toEqual([]);
+  });
+
+  it('starts brand-new registered users with zero pre-fed subjects, sessions, tasks, or notes', async () => {
+    const newAgent = request.agent(app);
+    const reg = await newAgent.post('/auth/register').send({
+      name: 'Fresh User',
+      loginId: 'freshuser',
+      password: 'Password123',
+    });
+    expect(reg.status).toBe(201);
+    expect((await newAgent.get('/subjects')).body.data).toEqual([]);
+    expect((await newAgent.get('/sessions')).body.data).toEqual([]);
+    expect((await newAgent.get('/tasks')).body.data).toEqual([]);
+    expect((await newAgent.get('/notes')).body.data).toEqual([]);
   });
 
   it('isolates study data between users (IDOR protection) and supports full CRUD', async () => {

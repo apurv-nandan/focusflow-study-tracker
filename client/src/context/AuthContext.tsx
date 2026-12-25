@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { apiService } from '@/services/api';
+import { dbService } from '@/services/db';
 import { AuthConfig, AuthUser } from '@/types';
 
 interface AuthActionResult {
@@ -109,6 +110,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(async () => {
     await apiService.logout();
+    try {
+      localStorage.removeItem('focusflow_timer_state_v1');
+      localStorage.removeItem('focusflow_settings_v1');
+      await dbService.clearAll();
+    } catch {
+      // Ignore storage cleanup errors
+    }
     setUser(null);
   }, []);
 

@@ -17,6 +17,20 @@ describe('IndexedDB & safe localStorage utilities', () => {
     await dbService.clearAll();
   });
 
+  it('initializes an empty database without pre-fed sessions, subjects, tasks, or notes', async () => {
+    await dbService.ensureSeeded();
+    const [sessions, subjects, tasks, notes] = await Promise.all([
+      dbService.getAll<PomodoroSession>(STORES.SESSIONS),
+      dbService.getAll(STORES.SUBJECTS),
+      dbService.getAll<StudyTask>(STORES.TASKS),
+      dbService.getAll(STORES.NOTES),
+    ]);
+    expect(sessions).toEqual([]);
+    expect(subjects).toEqual([]);
+    expect(tasks).toEqual([]);
+    expect(notes).toEqual([]);
+  });
+
   it('saves and retrieves sessions and tasks from IndexedDB', async () => {
     const session: PomodoroSession = {
       id: 'test-ses-1',

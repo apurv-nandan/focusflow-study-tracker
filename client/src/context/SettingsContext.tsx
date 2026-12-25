@@ -18,8 +18,8 @@ interface SettingsContextValue {
   settings: UserSettings;
   resolvedTheme: 'light' | 'dark';
   updateSettings: (updates: Partial<UserSettings>) => void;
-  resetSettings: () => void;
-  replaceSettings: (next: UserSettings) => void;
+  resetSettings: (options?: { skipSync?: boolean }) => void;
+  replaceSettings: (next: UserSettings, options?: { skipSync?: boolean }) => void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | undefined>(undefined);
@@ -33,6 +33,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     () => window.matchMedia('(prefers-color-scheme: dark)').matches
   );
   const hasMountedRef = useRef(false);
+  const skipNextSyncRef = useRef(false);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -56,6 +57,10 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       hasMountedRef.current = true;
       return;
     }
+    if (skipNextSyncRef.current) {
+      skipNextSyncRef.current = false;
+      return;
+    }
     void apiService.syncSettings(settings);
   }, [settings]);
 
@@ -63,11 +68,13 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setSettings((prev) => sanitizeSettings({ ...prev, ...updates }));
   }, []);
 
-  const resetSettings = useCallback(() => {
+  const resetSettings = useCallback((options?: { skipSync?: boolean }) => {
+    if (options?.skipSync) skipNextSyncRef.current = true;
     setSettings({ ...DEFAULT_SETTINGS });
   }, []);
 
-  const replaceSettings = useCallback((next: UserSettings) => {
+  const replaceSettings = useCallback((next: UserSettings, options?: { skipSync?: boolean }) => {
+    if (options?.skipSync) skipNextSyncRef.current = true;
     setSettings(sanitizeSettings(next));
   }, []);
 

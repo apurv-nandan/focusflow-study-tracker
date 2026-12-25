@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
 import { useStudyData } from '@/context/StudyDataContext';
 import { soundEngine } from '@/services/soundEngine';
@@ -20,6 +21,7 @@ const TIMER_STORAGE_KEY = 'focusflow_timer_state_v1';
 const DEFAULT_PAGE_TITLE = 'FocusFlow — Minimalist Focus & Study Tracker';
 
 export interface PersistedTimerState {
+  ownerUserId?: string | null;
   mode: TimerMode;
   status: TimerStatus;
   secondsLeft: number;
@@ -62,6 +64,7 @@ const sanitizeTimerState = (raw: unknown): PersistedTimerState | null => {
   const startedAt = typeof rawStartedAt === 'string' ? rawStartedAt : null;
 
   return {
+    ownerUserId: typeof obj.ownerUserId === 'string' ? obj.ownerUserId : null,
     mode,
     status,
     secondsLeft,
@@ -119,6 +122,7 @@ const TimerContext = createContext<TimerContextValue | undefined>(undefined);
 const TimerActionsContext = createContext<TimerActionsContextValue | undefined>(undefined);
 
 export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, isAuthLoading } = useAuth();
   const { settings } = useSettings();
   const { addSession, subjects } = useStudyData();
 
@@ -180,6 +184,40 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   secondsLeftRef.current = secondsLeft;
   const completionLockRef = useRef<boolean>(false);
   const hasAutoSelectedSubjectRef = useRef<boolean>(Boolean(initialRestored?.selectedSubjectId));
+  const timerOwnerRef = useRef<string | null>(initialRestored?.ownerUserId ?? null);
+  const prevAuthUserIdRef = useRef<string | null | undefined>(undefined);
+
+  // Clear timer state cleanly when logging out or switching accounts
+  useEffect(() => {
+    if (isAuthLoading) return;
+    const currentId = user?.id ?? null;
+    const switchedToDifferentUser =
+      currentId !== null && timerOwnerRef.current !== null && timerOwnerRef.current !== currentId;
+    const loggedOut =
+      prevAuthUserIdRef.current !== undefined &&
+      prevAuthUserIdRef.current !== null &&
+      currentId === null;
+
+    if (switchedToDifferentUser || loggedOut) {
+      const freshTotal = settings.pomodoroDuration * 60;
+      endTimeRef.current = null;
+      startedAtRef.current = null;
+      hasAutoSelectedSubjectRef.current = false;
+      setModeState('pomodoro');
+      setStatus('idle');
+      setSessionTotalSeconds(freshTotal);
+      setSecondsLeft(freshTotal);
+      setCompletedPomodorosInCycle(0);
+      setSelectedSubjectId('');
+      setSelectedSubjectName('General Study');
+      setSelectedTopicName('Deep Focus');
+      setSessionNotes('');
+      setLastQuote(null);
+    }
+
+    timerOwnerRef.current = currentId;
+    prevAuthUserIdRef.current = currentId;
+  }, [isAuthLoading, settings.pomodoroDuration, user?.id]);
 
   // Auto-select first subject once if no previous selection was stored
   useEffect(() => {
@@ -205,6 +243,7 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Persist timer snapshot across page refreshes & tab closes
   useEffect(() => {
     safeLocalStorageSet(TIMER_STORAGE_KEY, {
+      ownerUserId: user?.id ?? timerOwnerRef.current,
       mode,
       status,
       secondsLeft,
@@ -227,6 +266,7 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     sessionNotes,
     sessionTotalSeconds,
     status,
+    user?.id,
   ]);
 
   // Keep browser tab title updated while running or paused

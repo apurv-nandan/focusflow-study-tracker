@@ -36,7 +36,17 @@ const mergeById = <T extends { id: string }>(localItems: T[], remoteItems: T[] |
  * Frontend (Context) -> studyRepository -> Express API Service (primary) + IndexedDB (offline cache/fallback).
  */
 export const studyRepository = {
-  async loadSnapshot(isAuthenticated = true): Promise<StudySnapshot> {
+  async loadSnapshot(isAuthenticated = true, userId?: string): Promise<StudySnapshot> {
+    let switchedUser = false;
+    if (isAuthenticated && userId) {
+      const currentOwner = await dbService.getOwnerUserId();
+      if (currentOwner !== userId) {
+        switchedUser = true;
+        await dbService.clearAll();
+        await dbService.setOwnerUserId(userId);
+      }
+    }
+
     await dbService.ensureSeeded();
     const [dbSessions, dbSubjects, dbTasks, dbNotes, dbGoals] = await Promise.all([
       dbService.getAll<PomodoroSession>(STORES.SESSIONS),
@@ -53,52 +63,53 @@ export const studyRepository = {
     let subjects = dbSubjects;
     let tasks = dbTasks;
     let notes = dbNotes;
-    const goals = dbGoals ?? DEFAULT_GOALS;
+    let goals = dbGoals ?? DEFAULT_GOALS;
 
     if (backendOnline && isAuthenticated) {
-      const [remoteSessions, remoteSubjects, remoteTasks, remoteNotes] = await Promise.all([
-        apiService.fetchSessions(),
-        apiService.fetchSubjects(),
-        apiService.fetchTasks(),
-        apiService.fetchNotes(),
-      ]);
+      const [remoteSessions, remoteSubjects, remoteTasks, remoteNotes, remoteGoals] =
+        await Promise.all([
+          apiService.fetchSessions(),
+          apiService.fetchSubjects(),
+          apiService.fetchTasks(),
+          apiService.fetchNotes(),
+          apiService.fetchGoals(),
+        ]);
 
-      const remoteSessionIds = new Set((remoteSessions ?? []).map((s) => s.id));
-      const remoteSubjectIds = new Set((remoteSubjects ?? []).map((s) => s.id));
-      const remoteTaskIds = new Set((remoteTasks ?? []).map((t) => t.id));
-      const remoteNoteIds = new Set((remoteNotes ?? []).map((n) => n.id));
+      if (remoteGoals) {
+        goals = remoteGoals;
+        await dbService.put(STORES.GOALS, remoteGoals);
+      }
 
-      dbSessions
-        .filter((s) => !remoteSessionIds.has(s.id))
-        .forEach((s) => void apiService.syncCreateSession(s));
-      dbSubjects
-        .filter((s) => !remoteSubjectIds.has(s.id))
-        .forEach((s) => void apiService.syncCreateSubject(s));
-      dbTasks
-        .filter((t) => !remoteTaskIds.has(t.id))
-        .forEach((t) => void apiService.syncCreateTask(t));
-      dbNotes
-        .filter((n) => !remoteNoteIds.has(n.id))
-        .forEach((n) => void apiService.syncCreateNote(n));
+      if (!switchedUser) {
+        const remoteSessionIds = new Set((remoteSessions ?? []).map((s) => s.id));
+        const remoteSubjectIds = new Set((remoteSubjects ?? []).map((s) => s.id));
+        const remoteTaskIds = new Set((remoteTasks ?? []).map((t) => t.id));
+        const remoteNoteIds = new Set((remoteNotes ?? []).map((n) => n.id));
 
-      sessions = mergeById(dbSessions, remoteSessions);
-      subjects = mergeById(dbSubjects, remoteSubjects);
-      tasks = mergeById(dbTasks, remoteTasks);
-      notes = mergeById(dbNotes, remoteNotes);
+        dbSessions
+          .filter((s) => !remoteSessionIds.has(s.id))
+          .forEach((s) => void apiService.syncCreateSession(s));
+        dbSubjects
+          .filter((s) => !remoteSubjectIds.has(s.id))
+          .forEach((s) => void apiService.syncCreateSubject(s));
+        dbTasks
+          .filter((t) => !remoteTaskIds.has(t.id))
+          .forEach((t) => void apiService.syncCreateTask(t));
+        dbNotes
+          .filter((n) => !remoteNoteIds.has(n.id))
+          .forEach((n) => void apiService.syncCreateNote(n));
+      }
+
+      sessions = switchedUser ? (remoteSessions ?? []) : mergeById(dbSessions, remoteSessions);
+      subjects = switchedUser ? (remoteSubjects ?? []) : mergeById(dbSubjects, remoteSubjects);
+      tasks = switchedUser ? (remoteTasks ?? []) : mergeById(dbTasks, remoteTasks);
+      notes = switchedUser ? (remoteNotes ?? []) : mergeById(dbNotes, remoteNotes);
 
       await Promise.all([
-        remoteSessions && remoteSessions.length > 0
-          ? dbService.putMany(STORES.SESSIONS, sessions)
-          : Promise.resolve(),
-        remoteSubjects && remoteSubjects.length > 0
-          ? dbService.putMany(STORES.SUBJECTS, subjects)
-          : Promise.resolve(),
-        remoteTasks && remoteTasks.length > 0
-          ? dbService.putMany(STORES.TASKS, tasks)
-          : Promise.resolve(),
-        remoteNotes && remoteNotes.length > 0
-          ? dbService.putMany(STORES.NOTES, notes)
-          : Promise.resolve(),
+        sessions.length > 0 ? dbService.putMany(STORES.SESSIONS, sessions) : Promise.resolve(),
+        subjects.length > 0 ? dbService.putMany(STORES.SUBJECTS, subjects) : Promise.resolve(),
+        tasks.length > 0 ? dbService.putMany(STORES.TASKS, tasks) : Promise.resolve(),
+        notes.length > 0 ? dbService.putMany(STORES.NOTES, notes) : Promise.resolve(),
       ]);
     }
 
