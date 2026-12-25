@@ -64,12 +64,16 @@ export const studyRepository = {
       ]);
 
       const remoteSessionIds = new Set((remoteSessions ?? []).map((s) => s.id));
+      const remoteSubjectIds = new Set((remoteSubjects ?? []).map((s) => s.id));
       const remoteTaskIds = new Set((remoteTasks ?? []).map((t) => t.id));
       const remoteNoteIds = new Set((remoteNotes ?? []).map((n) => n.id));
 
       dbSessions
         .filter((s) => !remoteSessionIds.has(s.id))
         .forEach((s) => void apiService.syncCreateSession(s));
+      dbSubjects
+        .filter((s) => !remoteSubjectIds.has(s.id))
+        .forEach((s) => void apiService.syncCreateSubject(s));
       dbTasks
         .filter((t) => !remoteTaskIds.has(t.id))
         .forEach((t) => void apiService.syncCreateTask(t));
