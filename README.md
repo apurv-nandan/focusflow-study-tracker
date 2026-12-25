@@ -50,7 +50,7 @@ _(Add your captured screenshots to `docs/screenshots/` before publishing.)_
 ### Setup
 
 ```bash
-git clone https://github.com/yourusername/focusflow-study-tracker.git
+git clone https://github.com/apurv-nandan/focusflow-study-tracker.git
 cd focusflow-study-tracker
 npm install
 ```
