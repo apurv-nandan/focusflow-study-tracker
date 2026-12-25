@@ -43,18 +43,20 @@
   background: rgba(148, 163, 184, 0.55);
 }
 
-.apple-card {
-  @apply rounded-2xl border border-slate-200/80 bg-white/95 shadow-soft backdrop-blur-sm transition-all duration-200 dark:border-slate-800/80 dark:bg-slate-900/90;
-}
+@layer components {
+  .apple-card {
+    @apply rounded-2xl border border-slate-200/80 bg-white/95 shadow-soft backdrop-blur-sm transition-all duration-200 dark:border-slate-800/80 dark:bg-slate-900/90;
+  }
 
-.apple-input {
-  @apply w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/20 dark:border-slate-700/80 dark:bg-slate-800/60 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:bg-slate-800;
-}
+  .apple-input {
+    @apply w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/20 dark:border-slate-700/80 dark:bg-slate-800/60 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:bg-slate-800;
+  }
 
-.apple-btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
-}
+  .apple-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
 
-.apple-btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/70;
+  .apple-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/70;
+  }
 }
