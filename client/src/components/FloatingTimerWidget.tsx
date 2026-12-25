@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useTimer } from '@/context/TimerContext';
 import { formatClock, TIMER_MODE_LABELS } from '@/utils/constants';
 
-export const FloatingTimerWidget: React.FC = () => {
+export const FloatingTimerWidget: React.FC = React.memo(() => {
   const location = useLocation();
   const navigate = useNavigate();
   const { mode, status, secondsLeft, totalSeconds, selectedSubjectName, toggleStartPause, reset } =
@@ -82,4 +82,6 @@ export const FloatingTimerWidget: React.FC = () => {
       )}
     </AnimatePresence>
   );
-};
+});
+
+FloatingTimerWidget.displayName = 'FloatingTimerWidget';

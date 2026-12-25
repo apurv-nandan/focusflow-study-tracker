@@ -19,9 +19,21 @@ export interface StudySnapshot {
   backendOnline: boolean;
 }
 
+const mergeById = <T extends { id: string }>(localItems: T[], remoteItems: T[] | null): T[] => {
+  if (!remoteItems || remoteItems.length === 0) return localItems;
+  const map = new Map<string, T>();
+  localItems.forEach((item) => map.set(item.id, item));
+  remoteItems.forEach((item) => {
+    if (!map.has(item.id)) {
+      map.set(item.id, item);
+    }
+  });
+  return Array.from(map.values());
+};
+
 /**
- * Clean repository abstraction:
- * Frontend (Context) -> studyRepository -> Express API Service (primary sync) + IndexedDB (offline fallback & local store).
+ * Clean service/repository facade:
+ * Frontend (Context) -> studyRepository -> Express API Service (primary) + IndexedDB (offline cache/fallback).
  */
 export const studyRepository = {
   async loadSnapshot(): Promise<StudySnapshot> {
@@ -37,31 +49,53 @@ export const studyRepository = {
     const health = await apiService.checkHealth();
     const backendOnline = Boolean(health && health.status === 'ok');
 
-    let mergedSessions = dbSessions;
+    let sessions = dbSessions;
+    let subjects = dbSubjects;
+    let tasks = dbTasks;
+    let notes = dbNotes;
+    const goals = dbGoals ?? DEFAULT_GOALS;
+
     if (backendOnline) {
-      const remoteSessions = await apiService.fetchSessions();
-      if (remoteSessions && remoteSessions.length > 0) {
-        const localIds = new Set(dbSessions.map((s) => s.id));
-        const missingLocally = remoteSessions.filter((s) => !localIds.has(s.id));
-        if (missingLocally.length > 0) {
-          await dbService.putMany(STORES.SESSIONS, missingLocally);
-          mergedSessions = [...dbSessions, ...missingLocally];
-        }
-      }
+      const [remoteSessions, remoteSubjects, remoteTasks, remoteNotes] = await Promise.all([
+        apiService.fetchSessions(),
+        apiService.fetchSubjects(),
+        apiService.fetchTasks(),
+        apiService.fetchNotes(),
+      ]);
+
+      sessions = mergeById(dbSessions, remoteSessions);
+      subjects = mergeById(dbSubjects, remoteSubjects);
+      tasks = mergeById(dbTasks, remoteTasks);
+      notes = mergeById(dbNotes, remoteNotes);
+
+      await Promise.all([
+        remoteSessions && remoteSessions.length > 0
+          ? dbService.putMany(STORES.SESSIONS, sessions)
+          : Promise.resolve(),
+        remoteSubjects && remoteSubjects.length > 0
+          ? dbService.putMany(STORES.SUBJECTS, subjects)
+          : Promise.resolve(),
+        remoteTasks && remoteTasks.length > 0
+          ? dbService.putMany(STORES.TASKS, tasks)
+          : Promise.resolve(),
+        remoteNotes && remoteNotes.length > 0
+          ? dbService.putMany(STORES.NOTES, notes)
+          : Promise.resolve(),
+      ]);
     }
 
     return {
-      sessions: mergedSessions.sort(
+      sessions: sessions.sort(
         (a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()
       ),
-      subjects: dbSubjects.sort((a, b) => a.order - b.order),
-      tasks: dbTasks.sort(
+      subjects: subjects.sort((a, b) => a.order - b.order),
+      tasks: tasks.sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       ),
-      notes: dbNotes.sort(
+      notes: notes.sort(
         (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
       ),
-      goals: dbGoals ?? DEFAULT_GOALS,
+      goals,
       backendOnline,
     };
   },
@@ -102,24 +136,37 @@ export const studyRepository = {
     void apiService.syncDeleteSubject(id);
   },
 
-  async saveTask(task: StudyTask): Promise<void> {
+  async saveTask(task: StudyTask, isNew = false): Promise<void> {
     await dbService.put(STORES.TASKS, task);
+    if (isNew) {
+      void apiService.syncCreateTask(task);
+    } else {
+      void apiService.syncUpdateTask(task.id, task);
+    }
   },
 
   async deleteTask(id: string): Promise<void> {
     await dbService.delete(STORES.TASKS, id);
+    void apiService.syncDeleteTask(id);
   },
 
-  async saveNote(note: StudyNote): Promise<void> {
+  async saveNote(note: StudyNote, isNew = false): Promise<void> {
     await dbService.put(STORES.NOTES, note);
+    if (isNew) {
+      void apiService.syncCreateNote(note);
+    } else {
+      void apiService.syncUpdateNote(note.id, note);
+    }
   },
 
   async deleteNote(id: string): Promise<void> {
     await dbService.delete(STORES.NOTES, id);
+    void apiService.syncDeleteNote(id);
   },
 
   async saveGoals(goals: StudyGoals): Promise<void> {
     await dbService.put(STORES.GOALS, goals);
+    void apiService.syncSaveGoals(goals);
   },
 
   exportAll(settings: UserSettings): Promise<ExportPayload> {

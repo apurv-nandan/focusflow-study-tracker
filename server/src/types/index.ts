@@ -1,5 +1,12 @@
 export type ThemeMode = 'light' | 'dark' | 'system';
 
+export interface UserRecord {
+  id: string;
+  email: string | null;
+  name: string;
+  createdAt: string;
+}
+
 export interface UserSettings {
   theme: ThemeMode;
   accentColor: string;
@@ -13,6 +20,7 @@ export interface UserSettings {
   soundEnabled: boolean;
   selectedSound: string;
   soundVolume: number;
+  soundLoop: boolean;
   updatedAt: string;
 }
 
@@ -56,6 +64,39 @@ export interface Subject {
   updatedAt: string;
 }
 
+export type TaskPriority = 'high' | 'medium' | 'low';
+export type TaskStatus = 'pending' | 'completed' | 'missed';
+
+export interface StudyTask {
+  id: string;
+  date: string;
+  title: string;
+  subjectName?: string;
+  estimatedMinutes: number;
+  priority: TaskPriority;
+  status: TaskStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudyNote {
+  id: string;
+  title: string;
+  content: string;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudyGoals {
+  id: 'goals';
+  dailyMinutes: number;
+  weeklyMinutes: number;
+  monthlyMinutes: number;
+  dailySessionsTarget: number;
+  updatedAt: string;
+}
+
 export interface AnalyticsSummary {
   totalFocusMinutes: number;
   totalSessions: number;
@@ -71,4 +112,15 @@ export interface AnalyticsSummary {
   monthlyTrend: Array<{ month: string; hours: number; sessions: number }>;
   pomodoroDistribution: Array<{ name: string; value: number; color: string }>;
   heatmap: Array<{ date: string; count: number; minutes: number; level: 0 | 1 | 2 | 3 | 4 }>;
+}
+
+export interface ApiErrorDetail {
+  message: string;
+  statusCode: number;
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T | null;
+  error: ApiErrorDetail | null;
 }

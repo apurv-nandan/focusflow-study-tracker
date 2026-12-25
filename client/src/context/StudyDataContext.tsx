@@ -137,33 +137,43 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setSubjects((prev) => prev.filter((s) => s.id !== id));
   }, []);
 
-  const saveTask = useCallback(async (task: StudyTask) => {
-    const nextTask = { ...task, updatedAt: new Date().toISOString() };
-    await studyRepository.saveTask(nextTask);
-    setTasks((prev) => {
-      const exists = prev.some((t) => t.id === nextTask.id);
-      return exists ? prev.map((t) => (t.id === nextTask.id ? nextTask : t)) : [nextTask, ...prev];
-    });
-  }, []);
+  const saveTask = useCallback(
+    async (task: StudyTask) => {
+      const isNew = !tasks.some((t) => t.id === task.id);
+      const nextTask = { ...task, updatedAt: new Date().toISOString() };
+      await studyRepository.saveTask(nextTask, isNew);
+      setTasks((prev) => {
+        const exists = prev.some((t) => t.id === nextTask.id);
+        return exists
+          ? prev.map((t) => (t.id === nextTask.id ? nextTask : t))
+          : [nextTask, ...prev];
+      });
+    },
+    [tasks]
+  );
 
   const deleteTask = useCallback(async (id: string) => {
     await studyRepository.deleteTask(id);
     setTasks((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const saveNote = useCallback(async (note: StudyNote) => {
-    const nextNote = { ...note, updatedAt: new Date().toISOString() };
-    await studyRepository.saveNote(nextNote);
-    setNotes((prev) => {
-      const exists = prev.some((n) => n.id === nextNote.id);
-      const updated = exists
-        ? prev.map((n) => (n.id === nextNote.id ? nextNote : n))
-        : [nextNote, ...prev];
-      return updated.sort(
-        (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-      );
-    });
-  }, []);
+  const saveNote = useCallback(
+    async (note: StudyNote) => {
+      const isNew = !notes.some((n) => n.id === note.id);
+      const nextNote = { ...note, updatedAt: new Date().toISOString() };
+      await studyRepository.saveNote(nextNote, isNew);
+      setNotes((prev) => {
+        const exists = prev.some((n) => n.id === nextNote.id);
+        const updated = exists
+          ? prev.map((n) => (n.id === nextNote.id ? nextNote : n))
+          : [nextNote, ...prev];
+        return updated.sort(
+          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        );
+      });
+    },
+    [notes]
+  );
 
   const deleteNote = useCallback(async (id: string) => {
     await studyRepository.deleteNote(id);

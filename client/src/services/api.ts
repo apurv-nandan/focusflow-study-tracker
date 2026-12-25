@@ -1,7 +1,13 @@
-import { PomodoroSession, Subject, UserSettings } from '@/types';
+import { PomodoroSession, StudyGoals, StudyNote, StudyTask, Subject, UserSettings } from '@/types';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
 const REQUEST_TIMEOUT_MS = 2500;
+
+interface ApiEnvelope<T> {
+  success: boolean;
+  data: T | null;
+  error: { message: string; statusCode: number } | null;
+}
 
 async function safeRequest<T>(path: string, init?: RequestInit): Promise<T | null> {
   const controller = new AbortController();
@@ -14,10 +20,10 @@ async function safeRequest<T>(path: string, init?: RequestInit): Promise<T | nul
       ...init,
     });
     if (!res.ok) return null;
-    const json = (await res.json()) as { success: boolean; data: T };
+    const json = (await res.json()) as ApiEnvelope<T>;
     return json.success ? json.data : null;
   } catch {
-    // App is offline-first; backend sync errors fall back seamlessly to IndexedDB
+    // Offline-first fallback: network/API failures fall back to IndexedDB seamlessly
     return null;
   } finally {
     window.clearTimeout(timeoutId);
@@ -25,13 +31,16 @@ async function safeRequest<T>(path: string, init?: RequestInit): Promise<T | nul
 }
 
 export const apiService = {
-  checkHealth: () => safeRequest<{ status: string; uptimeSeconds: number }>('/health'),
+  checkHealth: () =>
+    safeRequest<{ status: string; storage?: string; uptimeSeconds: number }>('/health'),
+
   fetchSettings: () => safeRequest<UserSettings>('/settings'),
   syncSettings: (settings: UserSettings) =>
     safeRequest<UserSettings>('/settings', {
       method: 'POST',
       body: JSON.stringify(settings),
     }),
+
   fetchSessions: () => safeRequest<PomodoroSession[]>('/sessions'),
   syncCreateSession: (session: PomodoroSession) =>
     safeRequest<PomodoroSession>('/sessions', {
@@ -45,6 +54,7 @@ export const apiService = {
     }),
   syncDeleteSession: (id: string) =>
     safeRequest<{ id: string }>(`/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
   fetchSubjects: () => safeRequest<Subject[]>('/subjects'),
   syncCreateSubject: (subject: Subject) =>
     safeRequest<Subject>('/subjects', {
@@ -58,5 +68,41 @@ export const apiService = {
     }),
   syncDeleteSubject: (id: string) =>
     safeRequest<{ id: string }>(`/subjects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  fetchTasks: () => safeRequest<StudyTask[]>('/tasks'),
+  syncCreateTask: (task: StudyTask) =>
+    safeRequest<StudyTask>('/tasks', {
+      method: 'POST',
+      body: JSON.stringify(task),
+    }),
+  syncUpdateTask: (id: string, updates: Partial<StudyTask>) =>
+    safeRequest<StudyTask>(`/tasks/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    }),
+  syncDeleteTask: (id: string) =>
+    safeRequest<{ id: string }>(`/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  fetchNotes: () => safeRequest<StudyNote[]>('/notes'),
+  syncCreateNote: (note: StudyNote) =>
+    safeRequest<StudyNote>('/notes', {
+      method: 'POST',
+      body: JSON.stringify(note),
+    }),
+  syncUpdateNote: (id: string, updates: Partial<StudyNote>) =>
+    safeRequest<StudyNote>(`/notes/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    }),
+  syncDeleteNote: (id: string) =>
+    safeRequest<{ id: string }>(`/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  fetchGoals: () => safeRequest<StudyGoals>('/goals'),
+  syncSaveGoals: (goals: Partial<StudyGoals>) =>
+    safeRequest<StudyGoals>('/goals', {
+      method: 'POST',
+      body: JSON.stringify(goals),
+    }),
+
   fetchAnalytics: () => safeRequest<Record<string, unknown>>('/analytics'),
 };

@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../middleware/errorHandler.js';
-import { storageService } from '../services/storageService.js';
+import { StorageAdapter } from '../services/storageService.js';
 import { ThemeMode, UserSettings } from '../types/index.js';
+import { sendSuccess } from '../utils/response.js';
 
 const VALID_THEMES = new Set<ThemeMode>(['light', 'dark', 'system']);
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
@@ -60,6 +61,9 @@ const sanitizeSettingsPayload = (body: unknown): Partial<UserSettings> => {
   if (raw.soundEnabled !== undefined) {
     updates.soundEnabled = Boolean(raw.soundEnabled);
   }
+  if (raw.soundLoop !== undefined) {
+    updates.soundLoop = Boolean(raw.soundLoop);
+  }
   if (raw.selectedSound !== undefined && typeof raw.selectedSound === 'string') {
     updates.selectedSound = raw.selectedSound;
   }
@@ -74,29 +78,22 @@ const sanitizeSettingsPayload = (body: unknown): Partial<UserSettings> => {
   return updates;
 };
 
-export const getSettings = async (
-  _req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const settings = await storageService.getSettings();
-    res.json({ success: true, data: settings });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const saveSettings = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const updates = sanitizeSettingsPayload(req.body);
-    const updated = await storageService.saveSettings(updates);
-    res.json({ success: true, data: updated });
-  } catch (error) {
-    next(error);
-  }
-};
+export const createSettingsController = (storage: StorageAdapter) => ({
+  getSettings: async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const settings = await storage.getSettings();
+      sendSuccess(res, settings);
+    } catch (error) {
+      next(error);
+    }
+  },
+  saveSettings: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const updates = sanitizeSettingsPayload(req.body);
+      const updated = await storage.saveSettings(updates);
+      sendSuccess(res, updated);
+    } catch (error) {
+      next(error);
+    }
+  },
+});

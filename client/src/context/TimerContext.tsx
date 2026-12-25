@@ -19,14 +19,14 @@ type TimerStatus = 'idle' | 'running' | 'paused';
 const TIMER_STORAGE_KEY = 'focusflow_timer_state_v1';
 const DEFAULT_PAGE_TITLE = 'FocusFlow — Minimalist Focus & Study Tracker';
 
-interface PersistedTimerState {
+export interface PersistedTimerState {
   mode: TimerMode;
   status: TimerStatus;
   secondsLeft: number;
+  startedAt: string | null;
+  endTime: number | null;
   sessionTotalSeconds: number;
-  targetEndTimeMs: number | null;
   completedPomodorosInCycle: number;
-  sessionStartIso: string | null;
   selectedSubjectId: string;
   selectedSubjectName: string;
   selectedTopicName: string;
@@ -53,23 +53,26 @@ const sanitizeTimerState = (raw: unknown): PersistedTimerState | null => {
     obj.sessionTotalSeconds > 0
       ? Math.floor(obj.sessionTotalSeconds)
       : 1500;
-  const targetEndTimeMs =
-    typeof obj.targetEndTimeMs === 'number' && Number.isFinite(obj.targetEndTimeMs)
-      ? obj.targetEndTimeMs
-      : null;
+
+  // Support both endTime and legacy targetEndTimeMs if already stored
+  const rawEndTime = obj.endTime ?? obj.targetEndTimeMs;
+  const endTime = typeof rawEndTime === 'number' && Number.isFinite(rawEndTime) ? rawEndTime : null;
+
+  const rawStartedAt = obj.startedAt ?? obj.sessionStartIso;
+  const startedAt = typeof rawStartedAt === 'string' ? rawStartedAt : null;
 
   return {
     mode,
     status,
     secondsLeft,
+    startedAt,
+    endTime,
     sessionTotalSeconds,
-    targetEndTimeMs,
     completedPomodorosInCycle:
       typeof obj.completedPomodorosInCycle === 'number' &&
       Number.isFinite(obj.completedPomodorosInCycle)
         ? Math.max(0, Math.floor(obj.completedPomodorosInCycle))
         : 0,
-    sessionStartIso: typeof obj.sessionStartIso === 'string' ? obj.sessionStartIso : null,
     selectedSubjectId: typeof obj.selectedSubjectId === 'string' ? obj.selectedSubjectId : '',
     selectedSubjectName:
       typeof obj.selectedSubjectName === 'string' ? obj.selectedSubjectName : 'General Study',
@@ -142,8 +145,8 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
   const [secondsLeft, setSecondsLeft] = useState<number>(() => {
     if (!initialRestored) return settings.pomodoroDuration * 60;
-    if (initialRestored.status === 'running' && initialRestored.targetEndTimeMs) {
-      return Math.max(0, Math.ceil((initialRestored.targetEndTimeMs - Date.now()) / 1000));
+    if (initialRestored.status === 'running' && initialRestored.endTime) {
+      return Math.max(0, Math.ceil((initialRestored.endTime - Date.now()) / 1000));
     }
     if (initialRestored.status === 'paused') {
       return initialRestored.secondsLeft;
@@ -169,10 +172,12 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [lastQuote, setLastQuote] = useState<{ text: string; author: string } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const targetEndTimeMsRef = useRef<number | null>(
-    initialRestored?.status === 'running' ? initialRestored.targetEndTimeMs : null
+  const endTimeRef = useRef<number | null>(
+    initialRestored?.status === 'running' ? initialRestored.endTime : null
   );
-  const sessionStartRef = useRef<string | null>(initialRestored?.sessionStartIso ?? null);
+  const startedAtRef = useRef<string | null>(initialRestored?.startedAt ?? null);
+  const secondsLeftRef = useRef<number>(secondsLeft);
+  secondsLeftRef.current = secondsLeft;
   const completionLockRef = useRef<boolean>(false);
   const hasAutoSelectedSubjectRef = useRef<boolean>(Boolean(initialRestored?.selectedSubjectId));
 
@@ -203,10 +208,10 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       mode,
       status,
       secondsLeft,
+      startedAt: startedAtRef.current,
+      endTime: endTimeRef.current,
       sessionTotalSeconds,
-      targetEndTimeMs: targetEndTimeMsRef.current,
       completedPomodorosInCycle,
-      sessionStartIso: sessionStartRef.current,
       selectedSubjectId,
       selectedSubjectName,
       selectedTopicName,
@@ -254,19 +259,19 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const handleTimerComplete = useCallback(
-    async (skipped = false) => {
+    (skipped = false) => {
       if (completionLockRef.current) return;
       completionLockRef.current = true;
 
       try {
-        const scheduledEndMs = targetEndTimeMsRef.current;
+        const scheduledEndMs = endTimeRef.current;
         const endTime =
           !skipped && scheduledEndMs && scheduledEndMs <= Date.now()
             ? new Date(scheduledEndMs)
             : new Date();
         const durationMinutes = Math.max(1, Math.round(sessionTotalSeconds / 60));
         const startTime =
-          sessionStartRef.current ??
+          startedAtRef.current ??
           new Date(endTime.getTime() - durationMinutes * 60_000).toISOString();
 
         if (!skipped) {
@@ -276,7 +281,7 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           sendDesktopNotification(mode);
           setLastQuote(getRandomQuote());
 
-          await addSession({
+          void addSession({
             id: crypto.randomUUID(),
             date: toLocalDateKey(endTime),
             startTime,
@@ -288,11 +293,11 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             topicName: selectedTopicName || 'Focus Session',
             notes: sessionNotes.trim(),
             createdAt: endTime.toISOString(),
-          });
+          }).catch((err) => console.error('[TimerContext] Failed to persist session', err));
         }
 
-        sessionStartRef.current = null;
-        targetEndTimeMsRef.current = null;
+        startedAtRef.current = null;
+        endTimeRef.current = null;
 
         let nextMode: TimerMode = 'pomodoro';
         let nextCycleCount = completedPomodorosInCycle;
@@ -318,8 +323,8 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             (nextMode !== 'pomodoro' && settings.autoStartBreaks));
 
         if (shouldAutoStart) {
-          sessionStartRef.current = new Date().toISOString();
-          targetEndTimeMsRef.current = Date.now() + nextDurationSeconds * 1000;
+          startedAtRef.current = new Date().toISOString();
+          endTimeRef.current = Date.now() + nextDurationSeconds * 1000;
           setStatus('running');
         } else {
           setStatus('idle');
@@ -346,17 +351,17 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     ]
   );
 
-  // Wall-clock drift-free countdown + background tab sync
+  // Wall-clock drift-free countdown + background tab / sleep sync (single interval)
   useEffect(() => {
     if (status !== 'running') return;
 
-    if (!targetEndTimeMsRef.current) {
-      targetEndTimeMsRef.current = Date.now() + secondsLeft * 1000;
+    if (!endTimeRef.current) {
+      endTimeRef.current = Date.now() + secondsLeftRef.current * 1000;
     }
 
     const syncRemaining = () => {
-      if (!targetEndTimeMsRef.current) return;
-      const remaining = Math.max(0, Math.ceil((targetEndTimeMsRef.current - Date.now()) / 1000));
+      if (!endTimeRef.current) return;
+      const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000));
       setSecondsLeft(remaining);
     };
 
@@ -375,7 +380,7 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', syncRemaining);
     };
-  }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [status]);
 
   // Handle timer completion safely outside state updaters
   useEffect(() => {
@@ -387,8 +392,8 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const setMode = useCallback(
     (nextMode: TimerMode) => {
       const nextSeconds = getDurationMinutesForMode(nextMode) * 60;
-      targetEndTimeMsRef.current = null;
-      sessionStartRef.current = null;
+      endTimeRef.current = null;
+      startedAtRef.current = null;
       setStatus('idle');
       setModeState(nextMode);
       setSessionTotalSeconds(nextSeconds);
@@ -404,33 +409,33 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
     const baseSeconds = secondsLeft > 0 ? secondsLeft : getDurationMinutesForMode(mode) * 60;
-    if (!sessionStartRef.current) {
-      sessionStartRef.current = new Date().toISOString();
+    if (!startedAtRef.current) {
+      startedAtRef.current = new Date().toISOString();
     }
-    targetEndTimeMsRef.current = Date.now() + baseSeconds * 1000;
+    endTimeRef.current = Date.now() + baseSeconds * 1000;
     setLastQuote(null);
     setStatus('running');
   }, [getDurationMinutesForMode, mode, secondsLeft, settings.notificationsEnabled]);
 
   const pause = useCallback(() => {
-    if (targetEndTimeMsRef.current) {
-      const remaining = Math.max(0, Math.ceil((targetEndTimeMsRef.current - Date.now()) / 1000));
+    if (endTimeRef.current) {
+      const remaining = Math.max(0, Math.ceil((endTimeRef.current - Date.now()) / 1000));
       setSecondsLeft(remaining);
-      targetEndTimeMsRef.current = null;
+      endTimeRef.current = null;
     }
     setStatus('paused');
   }, []);
 
   const resume = useCallback(() => {
     const remaining = Math.max(1, secondsLeft);
-    targetEndTimeMsRef.current = Date.now() + remaining * 1000;
+    endTimeRef.current = Date.now() + remaining * 1000;
     setStatus('running');
   }, [secondsLeft]);
 
   const reset = useCallback(() => {
     const fullSeconds = getDurationMinutesForMode(mode) * 60;
-    targetEndTimeMsRef.current = null;
-    sessionStartRef.current = null;
+    endTimeRef.current = null;
+    startedAtRef.current = null;
     setStatus('idle');
     setSessionTotalSeconds(fullSeconds);
     setSecondsLeft(fullSeconds);
@@ -450,6 +455,12 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [pause, resume, start, status]);
 
+  const startIfIdle = useCallback(() => {
+    if (status === 'idle') {
+      start();
+    }
+  }, [start, status]);
+
   const setSelectedSubject = useCallback((subjectId: string, subjectName: string) => {
     hasAutoSelectedSubjectRef.current = true;
     setSelectedSubjectId(subjectId);
@@ -457,12 +468,6 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const dismissQuote = useCallback(() => setLastQuote(null), []);
-
-  const startIfIdle = useCallback(() => {
-    if (status === 'idle') {
-      start();
-    }
-  }, [start, status]);
 
   const actionsValue = useMemo<TimerActionsContextValue>(
     () => ({

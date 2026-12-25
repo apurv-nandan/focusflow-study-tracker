@@ -11,7 +11,7 @@ import { DEFAULT_SETTINGS, toLocalDateKey } from '@/utils/constants';
 import { sanitizeSettings } from '@/utils/storage';
 
 const DB_NAME = 'focusflow_db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 export const STORES = {
   SESSIONS: 'sessions',
@@ -19,11 +19,16 @@ export const STORES = {
   TASKS: 'tasks',
   NOTES: 'notes',
   GOALS: 'goals',
+  META: 'meta',
 } as const;
 
 type StoreName = (typeof STORES)[keyof typeof STORES];
 
-const SEED_FLAG_KEY = 'focusflow_seeded_v1';
+interface SeedMetaRecord {
+  id: 'seed_meta';
+  schemaVersion: number;
+  seededAt: string;
+}
 
 const getSeedSubjects = (): Subject[] => {
   const now = new Date().toISOString();
@@ -272,6 +277,48 @@ export const DEFAULT_GOALS: StudyGoals = {
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
+const runMigrations = (db: IDBDatabase, tx: IDBTransaction | null, oldVersion: number): void => {
+  if (oldVersion < 1) {
+    if (!db.objectStoreNames.contains(STORES.SESSIONS)) {
+      db.createObjectStore(STORES.SESSIONS, { keyPath: 'id' });
+    }
+    if (!db.objectStoreNames.contains(STORES.SUBJECTS)) {
+      db.createObjectStore(STORES.SUBJECTS, { keyPath: 'id' });
+    }
+    if (!db.objectStoreNames.contains(STORES.TASKS)) {
+      db.createObjectStore(STORES.TASKS, { keyPath: 'id' });
+    }
+    if (!db.objectStoreNames.contains(STORES.NOTES)) {
+      db.createObjectStore(STORES.NOTES, { keyPath: 'id' });
+    }
+    if (!db.objectStoreNames.contains(STORES.GOALS)) {
+      db.createObjectStore(STORES.GOALS, { keyPath: 'id' });
+    }
+  }
+
+  if (oldVersion < 2 && tx) {
+    const sessionsStore = db.objectStoreNames.contains(STORES.SESSIONS)
+      ? tx.objectStore(STORES.SESSIONS)
+      : null;
+    if (sessionsStore && !sessionsStore.indexNames.contains('by_date')) {
+      sessionsStore.createIndex('by_date', 'date', { unique: false });
+    }
+
+    const tasksStore = db.objectStoreNames.contains(STORES.TASKS)
+      ? tx.objectStore(STORES.TASKS)
+      : null;
+    if (tasksStore && !tasksStore.indexNames.contains('by_date')) {
+      tasksStore.createIndex('by_date', 'date', { unique: false });
+    }
+  }
+
+  if (oldVersion < 3) {
+    if (!db.objectStoreNames.contains(STORES.META)) {
+      db.createObjectStore(STORES.META, { keyPath: 'id' });
+    }
+  }
+};
+
 const openDB = (): Promise<IDBDatabase> => {
   if (dbPromise) return dbPromise;
 
@@ -282,35 +329,8 @@ const openDB = (): Promise<IDBDatabase> => {
   dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      const tx = request.transaction;
-
-      const sessionsStore = db.objectStoreNames.contains(STORES.SESSIONS)
-        ? tx?.objectStore(STORES.SESSIONS)
-        : db.createObjectStore(STORES.SESSIONS, { keyPath: 'id' });
-      if (sessionsStore && !sessionsStore.indexNames.contains('by_date')) {
-        sessionsStore.createIndex('by_date', 'date', { unique: false });
-      }
-
-      if (!db.objectStoreNames.contains(STORES.SUBJECTS)) {
-        db.createObjectStore(STORES.SUBJECTS, { keyPath: 'id' });
-      }
-
-      const tasksStore = db.objectStoreNames.contains(STORES.TASKS)
-        ? tx?.objectStore(STORES.TASKS)
-        : db.createObjectStore(STORES.TASKS, { keyPath: 'id' });
-      if (tasksStore && !tasksStore.indexNames.contains('by_date')) {
-        tasksStore.createIndex('by_date', 'date', { unique: false });
-      }
-
-      if (!db.objectStoreNames.contains(STORES.NOTES)) {
-        db.createObjectStore(STORES.NOTES, { keyPath: 'id' });
-      }
-
-      if (!db.objectStoreNames.contains(STORES.GOALS)) {
-        db.createObjectStore(STORES.GOALS, { keyPath: 'id' });
-      }
+    request.onupgradeneeded = (event) => {
+      runMigrations(request.result, request.transaction, event.oldVersion);
     };
 
     request.onblocked = () => {
@@ -364,30 +384,34 @@ const runTransaction = async <T>(
 };
 
 export const dbService = {
+  resetConnectionForTests(): void {
+    dbPromise = null;
+  },
+
   async ensureSeeded(): Promise<void> {
-    const [subjects, sessions, tasks, notes, goals] = await Promise.all([
+    const [subjects, sessions, tasks, notes, goals, seedMeta] = await Promise.all([
       this.getAll<Subject>(STORES.SUBJECTS),
       this.getAll<PomodoroSession>(STORES.SESSIONS),
       this.getAll<StudyTask>(STORES.TASKS),
       this.getAll<StudyNote>(STORES.NOTES),
       this.getById<StudyGoals>(STORES.GOALS, 'goals'),
+      this.getById<SeedMetaRecord>(STORES.META, 'seed_meta'),
     ]);
 
-    const alreadySeeded = localStorage.getItem(SEED_FLAG_KEY) === 'true';
     const isEmptyDatabase =
       subjects.length === 0 && sessions.length === 0 && tasks.length === 0 && notes.length === 0;
 
-    if (alreadySeeded && !isEmptyDatabase && goals) {
+    if (seedMeta && seedMeta.schemaVersion >= DB_VERSION && !isEmptyDatabase && goals) {
       return;
     }
 
     const db = await openDB();
     const tx = db.transaction(
-      [STORES.SUBJECTS, STORES.SESSIONS, STORES.TASKS, STORES.NOTES, STORES.GOALS],
+      [STORES.SUBJECTS, STORES.SESSIONS, STORES.TASKS, STORES.NOTES, STORES.GOALS, STORES.META],
       'readwrite'
     );
 
-    if (!alreadySeeded || isEmptyDatabase) {
+    if (!seedMeta || isEmptyDatabase) {
       if (subjects.length === 0) {
         getSeedSubjects().forEach((item) => tx.objectStore(STORES.SUBJECTS).put(item));
       }
@@ -406,17 +430,17 @@ export const dbService = {
       tx.objectStore(STORES.GOALS).put(DEFAULT_GOALS);
     }
 
+    tx.objectStore(STORES.META).put({
+      id: 'seed_meta',
+      schemaVersion: DB_VERSION,
+      seededAt: seedMeta?.seededAt ?? new Date().toISOString(),
+    } satisfies SeedMetaRecord);
+
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed seeding IndexedDB'));
       tx.onabort = () => reject(tx.error ?? new Error('Aborted seeding IndexedDB'));
     });
-
-    try {
-      localStorage.setItem(SEED_FLAG_KEY, 'true');
-    } catch {
-      // Ignore storage quota errors
-    }
   },
 
   async getAll<T>(storeName: StoreName): Promise<T[]> {
@@ -453,20 +477,23 @@ export const dbService = {
   async clearAll(): Promise<void> {
     const db = await openDB();
     const tx = db.transaction(
-      [STORES.SESSIONS, STORES.SUBJECTS, STORES.TASKS, STORES.NOTES, STORES.GOALS],
+      [STORES.SESSIONS, STORES.SUBJECTS, STORES.TASKS, STORES.NOTES, STORES.GOALS, STORES.META],
       'readwrite'
     );
-    Object.values(STORES).forEach((name) => tx.objectStore(name).clear());
+    [STORES.SESSIONS, STORES.SUBJECTS, STORES.TASKS, STORES.NOTES, STORES.GOALS].forEach((name) =>
+      tx.objectStore(name).clear()
+    );
+    tx.objectStore(STORES.META).put({
+      id: 'seed_meta',
+      schemaVersion: DB_VERSION,
+      seededAt: new Date().toISOString(),
+    } satisfies SeedMetaRecord);
+
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed clearing IndexedDB'));
       tx.onabort = () => reject(tx.error ?? new Error('Aborted clearing IndexedDB'));
     });
-    try {
-      localStorage.setItem(SEED_FLAG_KEY, 'true');
-    } catch {
-      // Ignore storage errors
-    }
   },
 
   async exportAll(settings: UserSettings): Promise<ExportPayload> {
@@ -510,11 +537,6 @@ export const dbService = {
       tx.onabort = () => reject(tx.error ?? new Error('Aborted importing IndexedDB data'));
     });
 
-    try {
-      localStorage.setItem(SEED_FLAG_KEY, 'true');
-    } catch {
-      // Ignore storage errors
-    }
     return sanitizeSettings({ ...DEFAULT_SETTINGS, ...(payload.settings ?? {}) });
   },
 };

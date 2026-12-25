@@ -1,38 +1,56 @@
 import { Router } from 'express';
-import { getAnalytics } from '../controllers/analyticsController.js';
+import { createAnalyticsController } from '../controllers/analyticsController.js';
+import { createGoalsController } from '../controllers/goalsController.js';
 import { getHealth } from '../controllers/healthController.js';
-import {
-  createSession,
-  deleteSession,
-  getSessions,
-  updateSession,
-} from '../controllers/sessionsController.js';
-import { getSettings, saveSettings } from '../controllers/settingsController.js';
-import {
-  createSubject,
-  deleteSubject,
-  getSubjects,
-  updateSubject,
-} from '../controllers/subjectsController.js';
+import { createNotesController } from '../controllers/notesController.js';
+import { createSessionsController } from '../controllers/sessionsController.js';
+import { createSettingsController } from '../controllers/settingsController.js';
+import { createSubjectsController } from '../controllers/subjectsController.js';
+import { createTasksController } from '../controllers/tasksController.js';
 import { requireFields } from '../middleware/errorHandler.js';
+import { StorageAdapter, storageService } from '../services/storageService.js';
 
-const router = Router();
+export const createApiRouter = (storage: StorageAdapter = storageService): Router => {
+  const router = Router();
+  const settingsCtrl = createSettingsController(storage);
+  const sessionsCtrl = createSessionsController(storage);
+  const subjectsCtrl = createSubjectsController(storage);
+  const tasksCtrl = createTasksController(storage);
+  const notesCtrl = createNotesController(storage);
+  const goalsCtrl = createGoalsController(storage);
+  const analyticsCtrl = createAnalyticsController(storage);
 
-router.get('/health', getHealth);
+  router.get('/health', getHealth);
 
-router.get('/settings', getSettings);
-router.post('/settings', saveSettings);
+  router.get('/settings', settingsCtrl.getSettings);
+  router.post('/settings', settingsCtrl.saveSettings);
 
-router.get('/sessions', getSessions);
-router.post('/sessions', requireFields(['durationMinutes']), createSession);
-router.put('/sessions/:id', updateSession);
-router.delete('/sessions/:id', deleteSession);
+  router.get('/sessions', sessionsCtrl.getSessions);
+  router.post('/sessions', requireFields(['durationMinutes']), sessionsCtrl.createSession);
+  router.put('/sessions/:id', sessionsCtrl.updateSession);
+  router.delete('/sessions/:id', sessionsCtrl.deleteSession);
 
-router.get('/subjects', getSubjects);
-router.post('/subjects', requireFields(['name']), createSubject);
-router.put('/subjects/:id', updateSubject);
-router.delete('/subjects/:id', deleteSubject);
+  router.get('/subjects', subjectsCtrl.getSubjects);
+  router.post('/subjects', requireFields(['name']), subjectsCtrl.createSubject);
+  router.put('/subjects/:id', subjectsCtrl.updateSubject);
+  router.delete('/subjects/:id', subjectsCtrl.deleteSubject);
 
-router.get('/analytics', getAnalytics);
+  router.get('/tasks', tasksCtrl.getTasks);
+  router.post('/tasks', requireFields(['title']), tasksCtrl.createTask);
+  router.put('/tasks/:id', tasksCtrl.updateTask);
+  router.delete('/tasks/:id', tasksCtrl.deleteTask);
 
-export default router;
+  router.get('/notes', notesCtrl.getNotes);
+  router.post('/notes', notesCtrl.createNote);
+  router.put('/notes/:id', notesCtrl.updateNote);
+  router.delete('/notes/:id', notesCtrl.deleteNote);
+
+  router.get('/goals', goalsCtrl.getGoals);
+  router.post('/goals', goalsCtrl.saveGoals);
+
+  router.get('/analytics', analyticsCtrl.getAnalytics);
+
+  return router;
+};
+
+export default createApiRouter();

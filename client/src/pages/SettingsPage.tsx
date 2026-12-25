@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FiDownload, FiMonitor, FiMoon, FiSun, FiTrash2, FiUpload } from 'react-icons/fi';
 import { useSettings } from '@/context/SettingsContext';
 import { useStudyData } from '@/context/StudyDataContext';
@@ -10,12 +10,22 @@ const SettingsPage: React.FC = () => {
   const { settings, updateSettings, resetSettings, replaceSettings } = useSettings();
   const { exportAllData, importAllData, clearAllData } = useStudyData();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const statusTimerRef = useRef<number | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current !== null) {
+        window.clearTimeout(statusTimerRef.current);
+      }
+    };
+  }, []);
+
   const showStatus = (msg: string) => {
     setStatusMessage(msg);
-    setTimeout(() => setStatusMessage(null), 3200);
+    if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
+    statusTimerRef.current = window.setTimeout(() => setStatusMessage(null), 3200);
   };
 
   const handleExport = async () => {

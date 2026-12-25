@@ -28,3 +28,9 @@ Thumbs.db
 
 # Test / coverage
 coverage/
+
+# SQLite database files
+*.db
+*.db-shm
+*.db-wal
+server/data/

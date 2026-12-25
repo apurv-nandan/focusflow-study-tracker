@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../middleware/errorHandler.js';
-import { storageService } from '../services/storageService.js';
+import { StorageAdapter } from '../services/storageService.js';
 import { PomodoroSession } from '../types/index.js';
+import { sendSuccess } from '../utils/response.js';
 
 const VALID_MODES = new Set<PomodoroSession['mode']>(['pomodoro', 'shortBreak', 'longBreak']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -78,90 +79,74 @@ const sanitizeSessionUpdates = (body: unknown): Partial<PomodoroSession> => {
   return updates;
 };
 
-export const getSessions = async (
-  _req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const sessions = await storageService.getSessions();
-    res.json({ success: true, data: sessions });
-  } catch (error) {
-    next(error);
-  }
-};
-
-export const createSession = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const sanitized = sanitizeSessionUpdates(req.body);
-    if (sanitized.durationMinutes === undefined) {
-      throw new AppError('durationMinutes is required', 400);
+export const createSessionsController = (storage: StorageAdapter) => ({
+  getSessions: async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const sessions = await storage.getSessions();
+      sendSuccess(res, sessions);
+    } catch (error) {
+      next(error);
     }
+  },
 
-    const body = req.body as Partial<PomodoroSession>;
-    const now = new Date().toISOString();
-    const session: PomodoroSession = {
-      id: typeof body.id === 'string' && body.id.trim() ? body.id.trim() : randomUUID(),
-      date: sanitized.date ?? now.slice(0, 10),
-      startTime: sanitized.startTime ?? now,
-      endTime: sanitized.endTime ?? now,
-      durationMinutes: sanitized.durationMinutes,
-      mode: sanitized.mode ?? 'pomodoro',
-      subjectId: sanitized.subjectId,
-      subjectName: sanitized.subjectName ?? 'General Study',
-      topicId: sanitized.topicId,
-      topicName: sanitized.topicName ?? 'Focus Session',
-      notes: sanitized.notes ?? '',
-      createdAt: typeof body.createdAt === 'string' ? body.createdAt : now,
-    };
+  createSession: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const sanitized = sanitizeSessionUpdates(req.body);
+      if (sanitized.durationMinutes === undefined) {
+        throw new AppError('durationMinutes is required', 400);
+      }
 
-    const created = await storageService.createSession(session);
-    res.status(201).json({ success: true, data: created });
-  } catch (error) {
-    next(error);
-  }
-};
+      const body = req.body as Partial<PomodoroSession>;
+      const now = new Date().toISOString();
+      const session: PomodoroSession = {
+        id: typeof body.id === 'string' && body.id.trim() ? body.id.trim() : randomUUID(),
+        date: sanitized.date ?? now.slice(0, 10),
+        startTime: sanitized.startTime ?? now,
+        endTime: sanitized.endTime ?? now,
+        durationMinutes: sanitized.durationMinutes,
+        mode: sanitized.mode ?? 'pomodoro',
+        subjectId: sanitized.subjectId,
+        subjectName: sanitized.subjectName ?? 'General Study',
+        topicId: sanitized.topicId,
+        topicName: sanitized.topicName ?? 'Focus Session',
+        notes: sanitized.notes ?? '',
+        createdAt: typeof body.createdAt === 'string' ? body.createdAt : now,
+      };
 
-export const updateSession = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const id = String(req.params.id).trim();
-    if (!id) {
-      throw new AppError('Invalid session id', 400);
+      const created = await storage.createSession(session);
+      sendSuccess(res, created, 201);
+    } catch (error) {
+      next(error);
     }
-    const updates = sanitizeSessionUpdates(req.body);
-    const updated = await storageService.updateSession(id, updates);
-    if (!updated) {
-      next(new AppError(`Session ${id} not found`, 404));
-      return;
-    }
-    res.json({ success: true, data: updated });
-  } catch (error) {
-    next(error);
-  }
-};
+  },
 
-export const deleteSession = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const id = String(req.params.id).trim();
-    const deleted = await storageService.deleteSession(id);
-    if (!deleted) {
-      next(new AppError(`Session ${id} not found`, 404));
-      return;
+  updateSession: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const id = String(req.params.id).trim();
+      if (!id) throw new AppError('Invalid session id', 400);
+      const updates = sanitizeSessionUpdates(req.body);
+      const updated = await storage.updateSession(id, updates);
+      if (!updated) {
+        next(new AppError(`Session ${id} not found`, 404));
+        return;
+      }
+      sendSuccess(res, updated);
+    } catch (error) {
+      next(error);
     }
-    res.json({ success: true, data: { id, deleted: true } });
-  } catch (error) {
-    next(error);
-  }
-};
+  },
+
+  deleteSession: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const id = String(req.params.id).trim();
+      const deleted = await storage.deleteSession(id);
+      if (!deleted) {
+        next(new AppError(`Session ${id} not found`, 404));
+        return;
+      }
+      sendSuccess(res, { id, deleted: true });
+    } catch (error) {
+      next(error);
+    }
+  },
+});

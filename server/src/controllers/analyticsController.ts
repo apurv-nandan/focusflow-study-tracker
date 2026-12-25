@@ -1,20 +1,19 @@
 import { Request, Response, NextFunction } from 'express';
 import { buildAnalyticsSummary } from '../services/analyticsService.js';
-import { storageService } from '../services/storageService.js';
+import { StorageAdapter } from '../services/storageService.js';
+import { sendSuccess } from '../utils/response.js';
 
-export const getAnalytics = async (
-  _req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const [sessions, subjects] = await Promise.all([
-      storageService.getSessions(),
-      storageService.getSubjects(),
-    ]);
-    const summary = buildAnalyticsSummary(sessions, subjects);
-    res.json({ success: true, data: summary });
-  } catch (error) {
-    next(error);
-  }
-};
+export const createAnalyticsController = (storage: StorageAdapter) => ({
+  getAnalytics: async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const [sessions, subjects] = await Promise.all([
+        storage.getSessions(),
+        storage.getSubjects(),
+      ]);
+      const summary = buildAnalyticsSummary(sessions, subjects);
+      sendSuccess(res, summary);
+    } catch (error) {
+      next(error);
+    }
+  },
+});

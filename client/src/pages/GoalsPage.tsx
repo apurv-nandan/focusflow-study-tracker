@@ -1,6 +1,6 @@
 import confetti from 'canvas-confetti';
 import { motion } from 'framer-motion';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FiAward, FiCheckCircle, FiTarget } from 'react-icons/fi';
 import { ProgressRing } from '@/components/ProgressRing';
 import { LoadingState } from '@/components/StateFeedback';
@@ -14,6 +14,15 @@ const GoalsPage: React.FC = () => {
   const [monthlyMinutes, setMonthlyMinutes] = useState(goals.monthlyMinutes);
   const [dailySessionsTarget, setDailySessionsTarget] = useState(goals.dailySessionsTarget);
   const [savedToast, setSavedToast] = useState(false);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     setDailyMinutes(goals.dailyMinutes);
@@ -69,7 +78,8 @@ const GoalsPage: React.FC = () => {
       dailySessionsTarget: Math.max(1, Number(dailySessionsTarget)),
     });
     setSavedToast(true);
-    setTimeout(() => setSavedToast(false), 2200);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setSavedToast(false), 2200);
   };
 
   const rings = [

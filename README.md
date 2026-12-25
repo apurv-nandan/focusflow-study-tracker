@@ -4,53 +4,55 @@
 
 # FocusFlow — Minimalist Focus & Study Tracker
 
-**FocusFlow** is an Apple-inspired, distraction-free focus and study companion built with **React 19, TypeScript, Tailwind CSS, Framer Motion, Recharts**, and an **Express.js + TypeScript** backend.
+**FocusFlow** is an Apple-inspired, distraction-free focus and study companion built with **React 19, TypeScript, Tailwind CSS, Framer Motion, Recharts**, and an **Express.js + TypeScript + SQLite (`better-sqlite3`)** backend.
 
-It works **100% offline with zero authentication** using **IndexedDB** (`focusflow_db`) for permanent study data and **`localStorage`** for preferences & timer state, while maintaining a clean REST API layer (`Frontend → Repository → Express API → StorageAdapter`) ready for future multi-device sync.
+It works seamlessly **online and offline with zero authentication**: the Express API persists data permanently in SQLite (`focusflow.db`), while **IndexedDB** (`focusflow_db`) and **`localStorage`** provide instant offline resilience and timer recovery across page refreshes and browser sleep.
 
 ---
 
 ## Architecture
 
 ```text
-┌─────────────────────────────────────────────────────────────┐
-│                   React 19 Client (/client)                 │
-│  Pages (Lazy) ─► Contexts (Timer / Settings / StudyData)    │
-│                        │                                    │
-│                        ▼                                    │
-│              studyRepository (Service Layer)                │
-│               ├──► Express API (/api/*) [Primary Sync]      │
-│               └──► IndexedDB (dbService) [Offline Fallback] │
-│              localStorage [Preferences & Timer Recovery]    │
-└─────────────────────────────────────────────────────────────┘
-                         │  HTTP / JSON (Vite Proxy -> :4000)
-                         ▼
-┌─────────────────────────────────────────────────────────────┐
-│               Express + TypeScript API (/server)            │
-│  Routes ─► Validation & Error Middleware ─► Controllers     │
-│                                                  │          │
-│                                                  ▼          │
-│                               StorageAdapter + Analytics    │
-└─────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────┐
+│                      React 19 Client (/client)                    │
+│  Pages (Lazy) ─► Contexts (Timer / Settings / StudyData)          │
+│                        │                                          │
+│                        ▼                                          │
+│               studyRepository (Service Layer)                     │
+│                ├──► Express API (/api/*) [Primary Sync]           │
+│                └──► IndexedDB (dbService v3) [Offline Fallback]   │
+│               localStorage [Preferences & Timer Recovery]         │
+└───────────────────────────────────────────────────────────────────┘
+                          │  HTTP / JSON (Vite Proxy -> :4000)
+                          ▼
+┌───────────────────────────────────────────────────────────────────┐
+│                 Express + TypeScript API (/server)                │
+│  Routes ─► Validation & Error Middleware ─► Controllers           │
+│                                                  │                │
+│                                                  ▼                │
+│                        SqliteStorageService ─► focusflow.db       │
+│                  (users, sessions, subjects, tasks, notes,        │
+│                              settings, goals)                     │
+└───────────────────────────────────────────────────────────────────┘
 ```
 
-See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for full details.
+See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for details.
 
 ---
 
 ## Features
 
 - **Calming Dashboard**: Today's Pomodoro sessions, focus time, current streak, tasks completed, Quick Start button, recent activity, and animated weekly progress chart.
-- **Drift-Free Pomodoro Timer**: Pomodoro (25m), Short Break (5m), and Long Break (15m) with wall-clock `targetEndTimeMs` tracking (accurate across background tabs), automatic refresh persistence, customizable durations, Start/Pause/Resume/Reset/Skip, optional auto-switch, Web Audio completion chime, Desktop Notifications, motivational quotes, **Fullscreen Focus Mode**, and a persistent **Floating Timer Widget**.
+- **Drift-Free Pomodoro Timer**: Pomodoro (25m), Short Break (5m), and Long Break (15m) with wall-clock `endTime - Date.now()` tracking (accurate across background tabs and laptop sleep), automatic `localStorage` refresh persistence, single-interval safety, Web Audio completion chime, Desktop Notifications, motivational quotes, **Fullscreen Focus Mode**, and a persistent **Floating Timer Widget**.
 - **Topic / Syllabus Tracker**: Hierarchical `Subject → Topic → Subtopic` organization with checkboxes, progress bars, completion percentages, expand/collapse, instant search, and drag-and-drop reordering.
 - **Daily Study Planner**: Plan daily tasks with estimated duration, priority (`High`, `Medium`, `Low`), status (`Pending`, `Completed`, `Missed`), and live daily completion progress.
-- **Permanent Session History**: Logs every completed Pomodoro with date, start/end time, duration, subject, topic, and editable notes in IndexedDB.
+- **Permanent Session History**: Logs every completed Pomodoro with date, start/end time, duration, subject, topic, and editable notes across SQLite and IndexedDB.
 - **Analytics Dashboard (Recharts)**: Daily focus hours, weekly focus time, 6-month trend, most studied subject, syllabus completion %, Pomodoro subject distribution, current & longest streaks, and a 91-day consistency heatmap.
 - **Offline Ambient Soundscapes**: Built-in Web Audio synthesized soundscapes (**Rain, Forest, Cafe, White Noise, Ocean, Fireplace, Keyboard Sounds**) with volume slider, loop toggle, and remembered selection.
-- **Markdown Study Notes**: Split/Edit/Preview XSS-safe Markdown editor with debounced autosave (flushed on note switch), tag filtering, and full-text search.
+- **Sanitized Markdown Study Notes**: Powered by `react-markdown` + `rehype-sanitize` with Split/Edit/Preview modes, debounced autosave (flushed on note switch), tag filtering, and full-text search.
 - **Goals & Celebrations**: Daily, weekly, and monthly targets with animated SVG progress rings and confetti celebrations when your daily goal is completed.
 - **Settings & Backup**: Light / Dark / System theme modes, custom accent color picker, timer & notification toggles, schema-validated JSON export/import, and reset.
-- **Power-User Extras & PWA**: Keyboard shortcuts (`Ctrl+Space` timer toggle, `Ctrl+N` new task, `Ctrl+K` global search), lazy-loaded routes, Error Boundaries, WCAG accessibility, and offline PWA support.
+- **PWA & Keyboard Shortcuts**: Offline fallback page (`/offline.html`), versioned Service Worker cache (`focusflow-cache-v2`), lazy-loaded routes, Error Boundaries, and shortcuts (`Ctrl+Space`, `Ctrl+N`, `Ctrl+K`).
 
 ---
 
@@ -68,14 +70,14 @@ _(Add your captured screenshots to `docs/screenshots/` before publishing.)_
 
 ---
 
-## Installation
+## Installation & Setup
 
 ### Prerequisites
 
 - **Node.js** `>= 20`
 - **npm** `>= 10`
 
-### Setup
+### Install Dependencies
 
 ```bash
 git clone https://github.com/apurv-nandan/focusflow-study-tracker.git
@@ -83,34 +85,33 @@ cd focusflow-study-tracker
 npm install
 ```
 
+### Environment Variables
+
+Copy `.env.example` if you want to customize ports, SQLite DB location, or CORS origins:
+
+| Variable        | Default                                       | Description                                      |
+| --------------- | --------------------------------------------- | ------------------------------------------------ |
+| `PORT`          | `4000`                                        | Express server port                              |
+| `DB_PATH`       | `./data/focusflow.db`                         | SQLite database file path (`:memory:` for tests) |
+| `CLIENT_ORIGIN` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed CORS origins             |
+| `VITE_API_URL`  | `/api`                                        | Frontend API base URL                            |
+
 ---
 
-## Running the Application
-
-### Run Both Frontend & Backend Concurrently
+## Running & Testing
 
 ```bash
+# Run both Frontend (Vite :5173) and Backend (Express :4000)
 npm run dev
-```
 
-- **Frontend (Vite):** `http://localhost:5173`
-- **Backend (Express API):** `http://localhost:4000`
-
-### Run Frontend Only
-
-```bash
+# Run Frontend or Backend individually
 npm run dev:client
-```
-
-### Run Backend Only
-
-```bash
 npm run dev:server
-```
 
-### Typecheck, Lint, and Production Build
+# Run all unit & integration tests (Jest + Supertest & Vitest + RTL)
+npm test
 
-```bash
+# Typecheck, Lint, and Production Build
 npm run typecheck
 npm run lint
 npm run build
@@ -120,51 +121,25 @@ npm run build
 
 ## API Documentation
 
-Full endpoint reference is documented in [docs/API.md](./docs/API.md):
+Every API endpoint returns a consistent JSON envelope: `{ success: boolean, data: T | null, error: { message, statusCode } | null }`. See [docs/API.md](./docs/API.md) for payloads and validation rules.
 
-- `GET /health` — Service health & uptime
-- `GET /settings`, `POST /settings` — Read & persist validated settings
-- `GET /sessions`, `POST /sessions`, `PUT /sessions/:id`, `DELETE /sessions/:id` — Manage Pomodoro sessions
-- `GET /subjects`, `POST /subjects`, `PUT /subjects/:id`, `DELETE /subjects/:id` — Manage syllabus subjects & topics
-- `GET /analytics` — Aggregated focus streaks, trends, and heatmap summary
-
----
-
-## Folder Structure
-
-```text
-focusflow-study-tracker/
-├── client/
-│   ├── public/               # PWA manifest, service worker, icons
-│   └── src/
-│       ├── assets/           # Brand vector assets
-│       ├── components/       # Layout, FloatingTimerWidget, SearchModal, ProgressRing, ErrorBoundary
-│       ├── context/          # SettingsContext, StudyDataContext, TimerContext, AmbientSoundContext
-│       ├── hooks/            # useKeyboardShortcuts
-│       ├── pages/            # Lazy-loaded route pages (Dashboard, Timer, Syllabus, Planner, etc.)
-│       ├── services/         # IndexedDB service, studyRepository, Express API client, Web Audio engine
-│       ├── types/            # Strict TypeScript interfaces
-│       └── utils/            # Constants, safe storage sanitizers, Markdown renderer
-├── server/
-│   └── src/
-│       ├── controllers/      # Validated route handlers
-│       ├── middleware/       # Error handling & JSON validation middleware
-│       ├── routes/           # Express REST router
-│       ├── services/         # StorageAdapter & analytics aggregator
-│       └── types/            # Backend TypeScript contracts
-├── docs/                     # Architecture & API documentation
-├── public/                   # Repository showcase assets
-├── LICENSE
-└── README.md
-```
+- `GET /health` — Service & SQLite health check
+- `GET /settings`, `POST /settings` — User settings
+- `GET /sessions`, `POST /sessions`, `PUT /sessions/:id`, `DELETE /sessions/:id` — Focus sessions
+- `GET /subjects`, `POST /subjects`, `PUT /subjects/:id`, `DELETE /subjects/:id` — Syllabus subjects & topics
+- `GET /tasks`, `POST /tasks`, `PUT /tasks/:id`, `DELETE /tasks/:id` — Daily study planner tasks
+- `GET /notes`, `POST /notes`, `PUT /notes/:id`, `DELETE /notes/:id` — Study notes
+- `GET /goals`, `POST /goals` — Focus goals
+- `GET /analytics` — Aggregated focus streaks, trends, and heatmap
 
 ---
 
-## Known Issues & Notes
+## Future Roadmap
 
-- **In-Memory Server Adapter**: The Express backend currently uses `InMemoryStorageService` (implementing `StorageAdapter`) for zero-database local execution; server-side state resets when the Node process restarts while client study data remains safely persisted in IndexedDB.
-- **Browser Audio & Notification Permissions**: Ambient sound playback and desktop completion notifications require an initial user interaction (browser autoplay/notification policy).
-- **Private Browsing Storage Limits**: Some browsers restrict IndexedDB persistence in incognito/private sessions; use Settings → Export Data (JSON) for portable backups.
+- Multi-user authentication & JWT session support utilizing the `users` SQLite table
+- Two-way conflict resolution / offline sync queue when reconnecting after long offline edits
+- Calendar `.ics` export for planned study blocks
+- Spaced-repetition reminders inside the Syllabus Tracker
 
 ---
 

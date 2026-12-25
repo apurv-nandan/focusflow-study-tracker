@@ -1,13 +1,12 @@
 import { Request, Response } from 'express';
+import { sendSuccess } from '../utils/response.js';
 
 export const getHealth = (_req: Request, res: Response): void => {
-  res.json({
-    success: true,
-    data: {
-      status: 'ok',
-      service: 'focusflow-api',
-      uptimeSeconds: Math.round(process.uptime()),
-      timestamp: new Date().toISOString(),
-    },
+  sendSuccess(res, {
+    status: 'ok',
+    service: 'focusflow-api',
+    storage: 'sqlite',
+    uptimeSeconds: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
   });
 };

@@ -3,7 +3,8 @@ import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
-import apiRoutes from './routes/index.js';
+import { createApiRouter } from './routes/index.js';
+import { StorageAdapter, storageService } from './services/storageService.js';
 
 const parseAllowedOrigins = (): string[] => {
   const raw = process.env.CLIENT_ORIGIN;
@@ -16,7 +17,7 @@ const parseAllowedOrigins = (): string[] => {
     .filter(Boolean);
 };
 
-export const createApp = (): express.Application => {
+export const createApp = (storage: StorageAdapter = storageService): express.Application => {
   const app = express();
   const allowedOrigins = parseAllowedOrigins();
 
@@ -36,9 +37,11 @@ export const createApp = (): express.Application => {
     })
   );
   app.use(express.json({ limit: '1mb' }));
-  app.use(morgan('dev'));
+  if (process.env.NODE_ENV !== 'test') {
+    app.use(morgan('dev'));
+  }
 
-  app.use('/', apiRoutes);
+  app.use('/', createApiRouter(storage));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

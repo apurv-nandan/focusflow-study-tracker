@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FiCheck,
   FiEdit3,
@@ -38,15 +38,19 @@ const NotesPage: React.FC = () => {
     () => notes.find((n) => n.id === selectedId) ?? null,
     [notes, selectedId]
   );
+  const loadedNoteIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (activeNote) {
+    if (activeNote && loadedNoteIdRef.current !== activeNote.id) {
+      loadedNoteIdRef.current = activeNote.id;
       setTitle(activeNote.title);
       setContent(activeNote.content);
       setTags(activeNote.tags);
       setSaveState('saved');
+    } else if (!activeNote) {
+      loadedNoteIdRef.current = null;
     }
-  }, [activeNote?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeNote]);
 
   // Debounced autosave with flush on note switch or unmount
   useEffect(() => {

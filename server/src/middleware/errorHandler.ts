@@ -25,6 +25,7 @@ export const errorHandler = (
   if (err instanceof SyntaxError && 'body' in err) {
     res.status(400).json({
       success: false,
+      data: null,
       error: {
         message: 'Malformed JSON request payload',
         statusCode: 400,
@@ -43,6 +44,7 @@ export const errorHandler = (
 
   res.status(statusCode).json({
     success: false,
+    data: null,
     error: {
       message,
       statusCode,
