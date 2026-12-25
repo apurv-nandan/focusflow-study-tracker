@@ -1,0 +1,235 @@
+import { motion } from 'framer-motion';
+import React, { useMemo } from 'react';
+import { FiArrowRight, FiCheckCircle, FiClock, FiPlay, FiZap } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { LoadingState } from '@/components/StateFeedback';
+import { useStudyData } from '@/context/StudyDataContext';
+import { useTimer } from '@/context/TimerContext';
+import { computeStreaks, formatMinutesHuman, toLocalDateKey } from '@/utils/constants';
+
+const DashboardPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { isLoading, sessions, tasks, goals } = useStudyData();
+  const { start, status } = useTimer();
+
+  const stats = useMemo(() => {
+    const todayKey = toLocalDateKey();
+    const focusSessions = sessions.filter((s) => s.mode === 'pomodoro');
+    const todaySessions = focusSessions.filter((s) => s.date === todayKey);
+    const todayMinutes = todaySessions.reduce((acc, s) => acc + s.durationMinutes, 0);
+    const { currentStreak } = computeStreaks(focusSessions.map((s) => s.date));
+
+    const completedTasksToday = tasks.filter(
+      (t) => t.date === todayKey && t.status === 'completed'
+    ).length;
+
+    const weeklyData = Array.from({ length: 7 }).map((_, idx) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (6 - idx));
+      const key = toLocalDateKey(d);
+      const mins = focusSessions
+        .filter((s) => s.date === key)
+        .reduce((acc, s) => acc + s.durationMinutes, 0);
+      return {
+        day: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        minutes: mins,
+        hours: Number((mins / 60).toFixed(2)),
+      };
+    });
+
+    return {
+      todaySessionCount: todaySessions.length,
+      todayMinutes,
+      currentStreak,
+      completedTasksToday,
+      weeklyData,
+    };
+  }, [sessions, tasks]);
+
+  if (isLoading) return <LoadingState />;
+
+  const handleQuickStart = () => {
+    if (status === 'idle') start();
+    navigate('/timer');
+  };
+
+  const dailyGoalPercent =
+    goals.dailyMinutes > 0
+      ? Math.min(100, Math.round((stats.todayMinutes / goals.dailyMinutes) * 100))
+      : 0;
+
+  const cards = [
+    {
+      label: "Today's Sessions",
+      value: String(stats.todaySessionCount),
+      sub: `Target: ${goals.dailySessionsTarget} sessions`,
+      icon: FiClock,
+    },
+    {
+      label: "Today's Focus Time",
+      value: formatMinutesHuman(stats.todayMinutes),
+      sub: `${dailyGoalPercent}% of daily goal`,
+      icon: FiPlay,
+    },
+    {
+      label: 'Current Streak',
+      value: `${stats.currentStreak} ${stats.currentStreak === 1 ? 'day' : 'days'}`,
+      sub: 'Keep showing up daily',
+      icon: FiZap,
+    },
+    {
+      label: 'Tasks Completed',
+      value: String(stats.completedTasksToday),
+      sub: 'Completed today',
+      icon: FiCheckCircle,
+    },
+  ];
+
+  return (
+    <div className="space-y-8">
+      {/* Header */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+            Welcome back
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Stay calm, protect your focus blocks, and make steady progress today.
+          </p>
+        </div>
+        <button type="button" onClick={handleQuickStart} className="apple-btn-primary px-5 py-3">
+          <FiPlay className="h-4 w-4" />
+          Quick Start Focus
+        </button>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map((card, index) => {
+          const Icon = card.icon;
+          return (
+            <motion.div
+              key={card.label}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.06, duration: 0.28 }}
+              className="apple-card p-5"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {card.label}
+                </span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent">
+                  <Icon className="h-4 w-4" />
+                </span>
+              </div>
+              <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                {card.value}
+              </p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{card.sub}</p>
+            </motion.div>
+          );
+        })}
+      </div>
+
+      {/* Charts + Recent Activity */}
+      <div className="grid gap-6 lg:grid-cols-5">
+        <motion.section
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.18 }}
+          className="apple-card p-6 lg:col-span-3"
+        >
+          <div className="mb-5 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                Weekly Progress
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Focus minutes over the last 7 days
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/analytics')}
+              className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+            >
+              Full Analytics <FiArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={stats.weeklyData}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.18} />
+                <XAxis dataKey="day" axisLine={false} tickLine={false} fontSize={12} />
+                <YAxis axisLine={false} tickLine={false} fontSize={12} unit="m" />
+                <Tooltip
+                  cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
+                  contentStyle={{
+                    borderRadius: '12px',
+                    border: 'none',
+                    boxShadow: '0 10px 25px rgba(15, 23, 42, 0.12)',
+                  }}
+                />
+                <Bar
+                  dataKey="minutes"
+                  fill="rgb(var(--color-accent))"
+                  radius={[8, 8, 0, 0]}
+                  name="Focus Minutes"
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </motion.section>
+
+        <motion.section
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.24 }}
+          className="apple-card p-6 lg:col-span-2"
+        >
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              Recent Activity
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate('/history')}
+              className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+            >
+              View All <FiArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="space-y-3">
+            {sessions.slice(0, 5).map((ses) => (
+              <div
+                key={ses.id}
+                className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-800/40"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-slate-900 dark:text-white">
+                    {ses.subjectName} · {ses.topicName}
+                  </p>
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    {ses.date} {ses.notes ? `— ${ses.notes}` : ''}
+                  </p>
+                </div>
+                <span className="ml-3 shrink-0 rounded-lg bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
+                  {ses.durationMinutes}m
+                </span>
+              </div>
+            ))}
+            {sessions.length === 0 && (
+              <p className="py-8 text-center text-sm text-slate-400">
+                No sessions yet. Start your first Pomodoro!
+              </p>
+            )}
+          </div>
+        </motion.section>
+      </div>
+    </div>
+  );
+};
+
+export default DashboardPage;
