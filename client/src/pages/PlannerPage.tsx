@@ -25,14 +25,27 @@ const PlannerPage: React.FC = () => {
   const titleInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedDate, setSelectedDate] = useState(toLocalDateKey());
+  const [highlightedTaskId, setHighlightedTaskId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [subjectName, setSubjectName] = useState('');
   const [estimatedMinutes, setEstimatedMinutes] = useState(30);
   const [priority, setPriority] = useState<TaskPriority>('medium');
 
   useEffect(() => {
-    if (searchParams.get('new') === '1') {
+    const dateParam = searchParams.get('date');
+    const taskIdParam = searchParams.get('taskId');
+    const isNew = searchParams.get('new') === '1';
+
+    if (dateParam) {
+      setSelectedDate(dateParam);
+    }
+    if (taskIdParam) {
+      setHighlightedTaskId(taskIdParam);
+    }
+    if (isNew) {
       titleInputRef.current?.focus();
+    }
+    if (dateParam || taskIdParam || isNew) {
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams]);
@@ -67,7 +80,7 @@ const PlannerPage: React.FC = () => {
     const now = new Date().toISOString();
     const task: StudyTask = {
       id: crypto.randomUUID(),
-      date: selectedDate,
+      date: selectedDate || toLocalDateKey(),
       title: trimmed,
       subjectName: subjectName || undefined,
       estimatedMinutes: Math.max(5, Number(estimatedMinutes) || 25),
@@ -94,7 +107,7 @@ const PlannerPage: React.FC = () => {
         <input
           type="date"
           value={selectedDate}
-          onChange={(e) => setSelectedDate(e.target.value)}
+          onChange={(e) => setSelectedDate(e.target.value || toLocalDateKey())}
           className="apple-input w-auto"
         />
       </div>
@@ -186,7 +199,9 @@ const PlannerPage: React.FC = () => {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: idx * 0.03 }}
-              className="apple-card flex flex-wrap items-center justify-between gap-4 p-4"
+              className={`apple-card flex flex-wrap items-center justify-between gap-4 p-4 ${
+                highlightedTaskId === task.id ? 'border-accent ring-2 ring-accent/25' : ''
+              }`}
             >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">

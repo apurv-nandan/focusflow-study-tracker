@@ -6,6 +6,7 @@ import { createNotesController } from '../controllers/notesController.js';
 import { createSessionsController } from '../controllers/sessionsController.js';
 import { createSettingsController } from '../controllers/settingsController.js';
 import { createSubjectsController } from '../controllers/subjectsController.js';
+import { createSyncController } from '../controllers/syncController.js';
 import { createTasksController } from '../controllers/tasksController.js';
 import { requireFields } from '../middleware/errorHandler.js';
 import { StorageAdapter, storageService } from '../services/storageService.js';
@@ -19,6 +20,7 @@ export const createApiRouter = (storage: StorageAdapter = storageService): Route
   const notesCtrl = createNotesController(storage);
   const goalsCtrl = createGoalsController(storage);
   const analyticsCtrl = createAnalyticsController(storage);
+  const syncCtrl = createSyncController(storage);
 
   router.get('/health', getHealth);
 
@@ -31,9 +33,13 @@ export const createApiRouter = (storage: StorageAdapter = storageService): Route
   router.delete('/sessions/:id', sessionsCtrl.deleteSession);
 
   router.get('/subjects', subjectsCtrl.getSubjects);
+  router.put('/subjects/reorder', syncCtrl.reorderSubjects);
   router.post('/subjects', requireFields(['name']), subjectsCtrl.createSubject);
   router.put('/subjects/:id', subjectsCtrl.updateSubject);
   router.delete('/subjects/:id', subjectsCtrl.deleteSubject);
+
+  router.post('/sync/import', syncCtrl.importAll);
+  router.delete('/sync/clear', syncCtrl.clearAll);
 
   router.get('/tasks', tasksCtrl.getTasks);
   router.post('/tasks', requireFields(['title']), tasksCtrl.createTask);

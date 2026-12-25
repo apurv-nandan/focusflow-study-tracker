@@ -1,4 +1,12 @@
-import { PomodoroSession, StudyGoals, StudyNote, StudyTask, Subject, UserSettings } from '@/types';
+import {
+  ExportPayload,
+  PomodoroSession,
+  StudyGoals,
+  StudyNote,
+  StudyTask,
+  Subject,
+  UserSettings,
+} from '@/types';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
 const REQUEST_TIMEOUT_MS = 2500;
@@ -68,6 +76,20 @@ export const apiService = {
     }),
   syncDeleteSubject: (id: string) =>
     safeRequest<{ id: string }>(`/subjects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  syncReorderSubjects: (subjects: Subject[]) =>
+    safeRequest<Subject[]>('/subjects/reorder', {
+      method: 'PUT',
+      body: JSON.stringify({ subjects }),
+    }),
+  syncImportAll: (payload: ExportPayload) =>
+    safeRequest<{ imported: boolean }>('/sync/import', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  syncClearAll: () =>
+    safeRequest<{ cleared: boolean }>('/sync/clear', {
+      method: 'DELETE',
+    }),
 
   fetchTasks: () => safeRequest<StudyTask[]>('/tasks'),
   syncCreateTask: (task: StudyTask) =>

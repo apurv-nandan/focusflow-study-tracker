@@ -146,4 +146,31 @@ describe('TimerContext', () => {
     expect(screen.getByTestId('status').textContent).toBe('running');
     expect(Number(screen.getByTestId('seconds').textContent)).toBe(900);
   });
+
+  it('switches to shortBreak (not a second longBreak) when skipping after 4 pomodoros', () => {
+    localStorage.setItem(
+      'focusflow_timer_state_v1',
+      JSON.stringify({
+        mode: 'pomodoro',
+        status: 'idle',
+        secondsLeft: 1500,
+        startedAt: null,
+        endTime: null,
+        sessionTotalSeconds: 1500,
+        completedPomodorosInCycle: 4,
+        selectedSubjectId: '',
+        selectedSubjectName: 'General Study',
+        selectedTopicName: 'Deep Focus',
+        sessionNotes: '',
+      })
+    );
+
+    renderTimer();
+
+    act(() => {
+      screen.getByText('Skip').click();
+    });
+
+    expect(screen.getByTestId('mode').textContent).toBe('shortBreak');
+  });
 });

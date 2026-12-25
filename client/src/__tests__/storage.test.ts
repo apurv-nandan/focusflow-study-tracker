@@ -72,9 +72,26 @@ describe('IndexedDB & safe localStorage utilities', () => {
     expect(sanitized.accentColor).toBe(DEFAULT_SETTINGS.accentColor);
   });
 
-  it('rejects malformed export payloads', () => {
+  it('rejects malformed export payloads and preserves existing IndexedDB data on invalid import', async () => {
+    const task: StudyTask = {
+      id: 'keep-me',
+      date: '2026-12-25',
+      title: 'Must survive invalid import',
+      estimatedMinutes: 25,
+      priority: 'medium',
+      status: 'pending',
+      createdAt: '2026-12-25T09:00:00.000Z',
+      updatedAt: '2026-12-25T09:00:00.000Z',
+    };
+    await dbService.put(STORES.TASKS, task);
+
     expect(sanitizeExportPayload(null)).toBeNull();
     expect(sanitizeExportPayload({ foo: 'bar' })).toBeNull();
+
+    await expect(dbService.importAll({})).rejects.toThrow('Invalid FocusFlow backup payload');
+    const kept = await dbService.getById<StudyTask>(STORES.TASKS, 'keep-me');
+    expect(kept?.title).toBe('Must survive invalid import');
+
     expect(
       sanitizeExportPayload({
         sessions: [],

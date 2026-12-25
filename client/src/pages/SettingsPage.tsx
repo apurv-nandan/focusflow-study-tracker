@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FiDownload, FiMonitor, FiMoon, FiSun, FiTrash2, FiUpload } from 'react-icons/fi';
+import { NumberInput } from '@/components/NumberInput';
 import { useSettings } from '@/context/SettingsContext';
 import { useStudyData } from '@/context/StudyDataContext';
 import { AmbientSoundId, ThemeMode } from '@/types';
@@ -157,60 +158,48 @@ const SettingsPage: React.FC = () => {
             <label className="mb-1.5 block text-xs font-medium text-slate-500">
               Pomodoro (min)
             </label>
-            <input
-              type="number"
+            <NumberInput
               min={1}
               max={180}
+              ariaLabel="Pomodoro duration in minutes"
               value={settings.pomodoroDuration}
-              onChange={(e) =>
-                updateSettings({ pomodoroDuration: Math.max(1, Number(e.target.value)) })
-              }
-              className="apple-input"
+              onChangeValue={(v) => updateSettings({ pomodoroDuration: v })}
             />
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-slate-500">
               Short Break (min)
             </label>
-            <input
-              type="number"
+            <NumberInput
               min={1}
               max={60}
+              ariaLabel="Short break duration in minutes"
               value={settings.shortBreakDuration}
-              onChange={(e) =>
-                updateSettings({ shortBreakDuration: Math.max(1, Number(e.target.value)) })
-              }
-              className="apple-input"
+              onChangeValue={(v) => updateSettings({ shortBreakDuration: v })}
             />
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-slate-500">
               Long Break (min)
             </label>
-            <input
-              type="number"
+            <NumberInput
               min={1}
               max={90}
+              ariaLabel="Long break duration in minutes"
               value={settings.longBreakDuration}
-              onChange={(e) =>
-                updateSettings({ longBreakDuration: Math.max(1, Number(e.target.value)) })
-              }
-              className="apple-input"
+              onChangeValue={(v) => updateSettings({ longBreakDuration: v })}
             />
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-slate-500">
               Long Break Interval
             </label>
-            <input
-              type="number"
+            <NumberInput
               min={2}
-              max={10}
+              max={12}
+              ariaLabel="Long break interval"
               value={settings.longBreakInterval}
-              onChange={(e) =>
-                updateSettings({ longBreakInterval: Math.max(2, Number(e.target.value)) })
-              }
-              className="apple-input"
+              onChangeValue={(v) => updateSettings({ longBreakInterval: v })}
             />
           </div>
         </div>

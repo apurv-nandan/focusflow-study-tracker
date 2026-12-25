@@ -42,7 +42,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ open, onClose }) => {
           title: sub.name,
           subtitle: `${sub.topics.length} topics`,
           category: 'Subject',
-          to: '/syllabus',
+          to: `/syllabus?q=${encodeURIComponent(sub.name)}`,
           icon: <FiBookOpen className="h-4 w-4" />,
         });
       }
@@ -53,7 +53,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ open, onClose }) => {
             title: topic.title,
             subtitle: `Topic in ${sub.name}`,
             category: 'Topic',
-            to: '/syllabus',
+            to: `/syllabus?q=${encodeURIComponent(topic.title)}`,
             icon: <FiBookOpen className="h-4 w-4" />,
           });
         }
@@ -67,7 +67,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ open, onClose }) => {
           title: task.title,
           subtitle: `${task.priority.toUpperCase()} · ${task.estimatedMinutes}m`,
           category: 'Planner',
-          to: '/planner',
+          to: `/planner?date=${encodeURIComponent(task.date)}&taskId=${encodeURIComponent(task.id)}`,
           icon: <FiCalendar className="h-4 w-4" />,
         });
       }
@@ -85,7 +85,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ open, onClose }) => {
           title: note.title || 'Untitled Note',
           subtitle: note.tags.join(', ') || 'Markdown note',
           category: 'Notes',
-          to: '/notes',
+          to: `/notes?noteId=${encodeURIComponent(note.id)}`,
           icon: <FiFileText className="h-4 w-4" />,
         });
       }
@@ -103,7 +103,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ open, onClose }) => {
             title: `${ses.subjectName} — ${ses.topicName}`,
             subtitle: `${ses.date} · ${ses.durationMinutes}m`,
             category: 'History',
-            to: '/history',
+            to: `/history?q=${encodeURIComponent(ses.topicName)}`,
             icon: <FiClock className="h-4 w-4" />,
           });
         }

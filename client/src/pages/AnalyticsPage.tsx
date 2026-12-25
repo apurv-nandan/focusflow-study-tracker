@@ -89,6 +89,7 @@ const AnalyticsPage: React.FC = () => {
     const monthlyTrend = Array.from({ length: 6 }).map((_, idx) => {
       const mOffset = 5 - idx;
       const d = new Date();
+      d.setDate(1);
       d.setMonth(d.getMonth() - mOffset);
       const prefix = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       const mins = focusSessions

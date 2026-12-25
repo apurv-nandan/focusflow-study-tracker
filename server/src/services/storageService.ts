@@ -38,6 +38,16 @@ export interface StorageAdapter {
   deleteNote(id: string): Promise<boolean>;
   getGoals(): Promise<StudyGoals>;
   saveGoals(goals: Partial<StudyGoals>): Promise<StudyGoals>;
+  reorderSubjects(subjects: Subject[]): Promise<Subject[]>;
+  importAll(payload: {
+    settings?: Partial<UserSettings>;
+    sessions?: PomodoroSession[];
+    subjects?: Subject[];
+    tasks?: StudyTask[];
+    notes?: StudyNote[];
+    goals?: Partial<StudyGoals>;
+  }): Promise<void>;
+  clearAll(): Promise<void>;
   close(): void;
 }
 
@@ -641,6 +651,125 @@ export class SqliteStorageService implements StorageAdapter {
         next.updatedAt
       );
     return next;
+  }
+
+  async reorderSubjects(subjects: Subject[]): Promise<Subject[]> {
+    const stmt = this.db.prepare(`UPDATE subjects SET sort_order = ?, updated_at = ? WHERE id = ?`);
+    const now = new Date().toISOString();
+    const tx = this.db.transaction((items: Subject[]) => {
+      for (const s of items) {
+        stmt.run(s.order, now, s.id);
+      }
+    });
+    tx(subjects);
+    return this.getSubjects();
+  }
+
+  async importAll(payload: {
+    settings?: Partial<UserSettings>;
+    sessions?: PomodoroSession[];
+    subjects?: Subject[];
+    tasks?: StudyTask[];
+    notes?: StudyNote[];
+    goals?: Partial<StudyGoals>;
+  }): Promise<void> {
+    const tx = this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM sessions`).run();
+      this.db.prepare(`DELETE FROM subjects`).run();
+      this.db.prepare(`DELETE FROM tasks`).run();
+      this.db.prepare(`DELETE FROM notes`).run();
+
+      const sesStmt = this.db.prepare(
+        `INSERT INTO sessions (id, user_id, date, start_time, end_time, duration_minutes, mode, subject_id, subject_name, topic_id, topic_name, notes, created_at)
+         VALUES (?, 'local-user', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const s of payload.sessions ?? []) {
+        sesStmt.run(
+          s.id,
+          s.date,
+          s.startTime,
+          s.endTime,
+          s.durationMinutes,
+          s.mode,
+          s.subjectId ?? null,
+          s.subjectName,
+          s.topicId ?? null,
+          s.topicName,
+          s.notes ?? '',
+          s.createdAt
+        );
+      }
+
+      const subStmt = this.db.prepare(
+        `INSERT INTO subjects (id, user_id, name, color, sort_order, topics_json, created_at, updated_at)
+         VALUES (?, 'local-user', ?, ?, ?, ?, ?, ?)`
+      );
+      for (const sub of payload.subjects ?? []) {
+        subStmt.run(
+          sub.id,
+          sub.name,
+          sub.color,
+          sub.order,
+          JSON.stringify(sub.topics ?? []),
+          sub.createdAt,
+          sub.updatedAt
+        );
+      }
+
+      const taskStmt = this.db.prepare(
+        `INSERT INTO tasks (id, user_id, date, title, subject_name, estimated_minutes, priority, status, created_at, updated_at)
+         VALUES (?, 'local-user', ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const t of payload.tasks ?? []) {
+        taskStmt.run(
+          t.id,
+          t.date,
+          t.title,
+          t.subjectName ?? null,
+          t.estimatedMinutes,
+          t.priority,
+          t.status,
+          t.createdAt,
+          t.updatedAt
+        );
+      }
+
+      const noteStmt = this.db.prepare(
+        `INSERT INTO notes (id, user_id, title, content, tags_json, created_at, updated_at)
+         VALUES (?, 'local-user', ?, ?, ?, ?, ?)`
+      );
+      for (const n of payload.notes ?? []) {
+        noteStmt.run(
+          n.id,
+          n.title,
+          n.content,
+          JSON.stringify(n.tags ?? []),
+          n.createdAt,
+          n.updatedAt
+        );
+      }
+    });
+
+    tx();
+
+    if (payload.settings) {
+      await this.saveSettings(payload.settings);
+    }
+    if (payload.goals) {
+      await this.saveGoals(payload.goals);
+    }
+  }
+
+  async clearAll(): Promise<void> {
+    const tx = this.db.transaction(() => {
+      this.db.prepare(`DELETE FROM sessions`).run();
+      this.db.prepare(`DELETE FROM subjects`).run();
+      this.db.prepare(`DELETE FROM tasks`).run();
+      this.db.prepare(`DELETE FROM notes`).run();
+    });
+    tx();
+    await this.saveSettings(DEFAULT_SETTINGS);
+    await this.saveGoals(DEFAULT_GOALS);
   }
 
   close(): void {

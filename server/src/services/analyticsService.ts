@@ -1,8 +1,7 @@
 import { AnalyticsSummary, PomodoroSession, Subject } from '../types/index.js';
+import { toLocalDateKey, toLocalMonthPrefix } from '../utils/date.js';
 
 const SUBJECT_PALETTE = ['#3B82F6', '#10B981', '#8B5CF6', '#F59E0B', '#EC4899', '#06B6D4'];
-
-const toDateKey = (date: Date): string => date.toISOString().slice(0, 10);
 
 const computeStreaks = (focusDates: Set<string>): { current: number; longest: number } => {
   if (focusDates.size === 0) return { current: 0, longest: 0 };
@@ -12,8 +11,8 @@ const computeStreaks = (focusDates: Set<string>): { current: number; longest: nu
   let streak = 1;
 
   for (let i = 1; i < sorted.length; i += 1) {
-    const prev = new Date(sorted[i - 1]);
-    const curr = new Date(sorted[i]);
+    const prev = new Date(`${sorted[i - 1]}T00:00:00`);
+    const curr = new Date(`${sorted[i]}T00:00:00`);
     const diffDays = Math.round((curr.getTime() - prev.getTime()) / (1000 * 60 * 60 * 24));
     if (diffDays === 1) {
       streak += 1;
@@ -25,11 +24,11 @@ const computeStreaks = (focusDates: Set<string>): { current: number; longest: nu
 
   let current = 0;
   const cursor = new Date();
-  const todayKey = toDateKey(cursor);
+  const todayKey = toLocalDateKey(cursor);
   if (!focusDates.has(todayKey)) {
     cursor.setDate(cursor.getDate() - 1);
   }
-  while (focusDates.has(toDateKey(cursor))) {
+  while (focusDates.has(toLocalDateKey(cursor))) {
     current += 1;
     cursor.setDate(cursor.getDate() - 1);
   }
@@ -73,7 +72,7 @@ export const buildAnalyticsSummary = (
   for (let i = 6; i >= 0; i -= 1) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    const key = toDateKey(d);
+    const key = toLocalDateKey(d);
     const mins = minutesByDate.get(key) ?? 0;
     dailyFocusHours.push({
       date: key,
@@ -90,7 +89,7 @@ export const buildAnalyticsSummary = (
     for (let dOffset = 0; dOffset < 7; dOffset += 1) {
       const d = new Date();
       d.setDate(d.getDate() - (w * 7 + dOffset));
-      const key = toDateKey(d);
+      const key = toLocalDateKey(d);
       mins += minutesByDate.get(key) ?? 0;
       count += sessionsByDate.get(key) ?? 0;
     }
@@ -104,8 +103,9 @@ export const buildAnalyticsSummary = (
   const monthlyTrend: AnalyticsSummary['monthlyTrend'] = [];
   for (let m = 5; m >= 0; m -= 1) {
     const d = new Date();
+    d.setDate(1);
     d.setMonth(d.getMonth() - m);
-    const monthPrefix = d.toISOString().slice(0, 7);
+    const monthPrefix = toLocalMonthPrefix(d);
     let mins = 0;
     let count = 0;
     for (const s of focusSessions) {
@@ -133,7 +133,7 @@ export const buildAnalyticsSummary = (
   for (let i = 89; i >= 0; i -= 1) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    const key = toDateKey(d);
+    const key = toLocalDateKey(d);
     const count = sessionsByDate.get(key) ?? 0;
     const mins = minutesByDate.get(key) ?? 0;
     const level: 0 | 1 | 2 | 3 | 4 =

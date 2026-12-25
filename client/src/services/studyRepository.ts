@@ -140,9 +140,7 @@ export const studyRepository = {
 
   async saveAllSubjects(subjects: Subject[]): Promise<void> {
     await dbService.putMany(STORES.SUBJECTS, subjects);
-    subjects.forEach((subject) => {
-      void apiService.syncUpdateSubject(subject.id, subject);
-    });
+    void apiService.syncReorderSubjects(subjects);
   },
 
   async deleteSubject(id: string): Promise<void> {
@@ -187,12 +185,15 @@ export const studyRepository = {
     return dbService.exportAll(settings);
   },
 
-  importAll(payload: ExportPayload): Promise<UserSettings> {
-    return dbService.importAll(payload);
+  async importAll(payload: ExportPayload): Promise<UserSettings> {
+    const restored = await dbService.importAll(payload);
+    void apiService.syncImportAll(payload);
+    return restored;
   },
 
   async clearAll(): Promise<void> {
     await dbService.clearAll();
     await dbService.put(STORES.GOALS, DEFAULT_GOALS);
+    void apiService.syncClearAll();
   },
 };

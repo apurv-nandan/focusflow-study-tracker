@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../middleware/errorHandler.js';
 import { StorageAdapter } from '../services/storageService.js';
 import { StudyTask, TaskPriority, TaskStatus } from '../types/index.js';
+import { toLocalDateKey } from '../utils/date.js';
 import { sendSuccess } from '../utils/response.js';
 
 const VALID_PRIORITIES = new Set<TaskPriority>(['high', 'medium', 'low']);
@@ -80,10 +81,11 @@ export const createTasksController = (storage: StorageAdapter) => ({
       }
 
       const body = req.body as Partial<StudyTask>;
-      const now = new Date().toISOString();
+      const nowDate = new Date();
+      const now = nowDate.toISOString();
       const task: StudyTask = {
         id: typeof body.id === 'string' && body.id.trim() ? body.id.trim() : randomUUID(),
-        date: sanitized.date ?? now.slice(0, 10),
+        date: sanitized.date ?? toLocalDateKey(nowDate),
         title: sanitized.title,
         subjectName: sanitized.subjectName,
         estimatedMinutes: sanitized.estimatedMinutes ?? 30,

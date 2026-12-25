@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeSanitize from 'rehype-sanitize';
+import remarkGfm from 'remark-gfm';
 
 export const MarkdownPreview: React.FC<{ content: string }> = React.memo(({ content }) => {
   if (!content.trim()) {
@@ -14,6 +15,7 @@ export const MarkdownPreview: React.FC<{ content: string }> = React.memo(({ cont
   return (
     <div className="space-y-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
       <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeSanitize]}
         components={{
           h1: ({ children }) => (

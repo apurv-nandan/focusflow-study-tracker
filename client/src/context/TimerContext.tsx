@@ -302,12 +302,16 @@ export const TimerProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         let nextMode: TimerMode = 'pomodoro';
         let nextCycleCount = completedPomodorosInCycle;
         if (mode === 'pomodoro') {
-          nextCycleCount = skipped ? completedPomodorosInCycle : completedPomodorosInCycle + 1;
-          setCompletedPomodorosInCycle(nextCycleCount);
-          nextMode =
-            nextCycleCount > 0 && nextCycleCount % settings.longBreakInterval === 0
-              ? 'longBreak'
-              : 'shortBreak';
+          if (skipped) {
+            nextMode = 'shortBreak';
+          } else {
+            nextCycleCount = completedPomodorosInCycle + 1;
+            setCompletedPomodorosInCycle(nextCycleCount);
+            nextMode =
+              nextCycleCount > 0 && nextCycleCount % settings.longBreakInterval === 0
+                ? 'longBreak'
+                : 'shortBreak';
+          }
         } else {
           nextMode = 'pomodoro';
         }

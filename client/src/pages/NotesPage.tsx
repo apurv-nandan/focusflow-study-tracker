@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FiCheck,
   FiEdit3,
@@ -10,56 +10,74 @@ import {
   FiTrash2,
   FiX,
 } from 'react-icons/fi';
+import { useSearchParams } from 'react-router-dom';
 import { EmptyState, LoadingState } from '@/components/StateFeedback';
 import { useStudyData } from '@/context/StudyDataContext';
 import { StudyNote } from '@/types';
 import { MarkdownPreview } from '@/utils/markdown';
 
+interface NoteDraft {
+  noteId: string;
+  title: string;
+  content: string;
+  tags: string[];
+}
+
 const NotesPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { isLoading, notes, saveNote, deleteNote } = useStudyData();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [tagFilter, setTagFilter] = useState('');
   const [viewMode, setViewMode] = useState<'split' | 'edit' | 'preview'>('split');
 
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [tags, setTags] = useState<string[]>([]);
+  const [draft, setDraft] = useState<NoteDraft | null>(null);
   const [tagInput, setTagInput] = useState('');
   const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
 
   useEffect(() => {
-    if (!selectedId && notes.length > 0) {
+    const requestedId = searchParams.get('noteId');
+    if (requestedId && notes.some((n) => n.id === requestedId)) {
+      setSelectedId(requestedId);
+      setSearchParams({}, { replace: true });
+    } else if (!selectedId && notes.length > 0) {
       setSelectedId(notes[0].id);
     }
-  }, [notes, selectedId]);
+  }, [notes, searchParams, selectedId, setSearchParams]);
 
   const activeNote = useMemo(
     () => notes.find((n) => n.id === selectedId) ?? null,
     [notes, selectedId]
   );
-  const loadedNoteIdRef = useRef<string | null>(null);
 
+  // Sync draft immediately when active note switches
   useEffect(() => {
-    if (activeNote && loadedNoteIdRef.current !== activeNote.id) {
-      loadedNoteIdRef.current = activeNote.id;
-      setTitle(activeNote.title);
-      setContent(activeNote.content);
-      setTags(activeNote.tags);
+    if (!activeNote) {
+      setDraft(null);
       setSaveState('saved');
-    } else if (!activeNote) {
-      loadedNoteIdRef.current = null;
+      return;
     }
+    setDraft((prev) => {
+      if (prev && prev.noteId === activeNote.id) return prev;
+      setSaveState('saved');
+      return {
+        noteId: activeNote.id,
+        title: activeNote.title,
+        content: activeNote.content,
+        tags: activeNote.tags,
+      };
+    });
   }, [activeNote]);
 
-  // Debounced autosave with flush on note switch or unmount
+  // Debounced autosave guarded by draft.noteId === activeNote.id, flushed on switch/unmount
   useEffect(() => {
-    if (!activeNote) return;
+    if (!activeNote || !draft || draft.noteId !== activeNote.id) return;
     if (
-      title === activeNote.title &&
-      content === activeNote.content &&
-      JSON.stringify(tags) === JSON.stringify(activeNote.tags)
+      draft.title === activeNote.title &&
+      draft.content === activeNote.content &&
+      JSON.stringify(draft.tags) === JSON.stringify(activeNote.tags)
     ) {
+      setSaveState('saved');
       return;
     }
 
@@ -70,19 +88,18 @@ const NotesPage: React.FC = () => {
       flushed = true;
       void saveNote({
         ...activeNote,
-        title,
-        content,
-        tags,
+        title: draft.title,
+        content: draft.content,
+        tags: draft.tags,
       }).then(() => setSaveState('saved'));
     };
 
     const timer = window.setTimeout(flushSave, 450);
-
     return () => {
       window.clearTimeout(timer);
       flushSave();
     };
-  }, [activeNote, content, saveNote, tags, title]);
+  }, [activeNote, draft, saveNote]);
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
@@ -117,13 +134,39 @@ const NotesPage: React.FC = () => {
     };
     await saveNote(note);
     setSelectedId(note.id);
+    setDraft({
+      noteId: note.id,
+      title: note.title,
+      content: note.content,
+      tags: note.tags,
+    });
+    setSaveState('saved');
+  };
+
+  const currentTitle =
+    draft && activeNote && draft.noteId === activeNote.id ? draft.title : (activeNote?.title ?? '');
+  const currentContent =
+    draft && activeNote && draft.noteId === activeNote.id
+      ? draft.content
+      : (activeNote?.content ?? '');
+  const currentTags =
+    draft && activeNote && draft.noteId === activeNote.id ? draft.tags : (activeNote?.tags ?? []);
+
+  const updateDraft = (updates: Partial<Omit<NoteDraft, 'noteId'>>) => {
+    if (!activeNote) return;
+    setDraft({
+      noteId: activeNote.id,
+      title: updates.title ?? currentTitle,
+      content: updates.content ?? currentContent,
+      tags: updates.tags ?? currentTags,
+    });
   };
 
   const handleAddTag = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = tagInput.trim();
-    if (!clean || tags.includes(clean)) return;
-    setTags([...tags, clean]);
+    if (!clean || currentTags.includes(clean)) return;
+    updateDraft({ tags: [...currentTags, clean] });
     setTagInput('');
   };
 
@@ -145,7 +188,6 @@ const NotesPage: React.FC = () => {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Note List Sidebar */}
         <aside className="space-y-3 lg:col-span-4">
           <div className="apple-card flex items-center gap-2 px-3.5 py-2.5">
             <FiSearch className="h-4 w-4 text-slate-400" />
@@ -241,7 +283,6 @@ const NotesPage: React.FC = () => {
           </div>
         </aside>
 
-        {/* Note Editor / Preview */}
         <section className="lg:col-span-8">
           {!activeNote ? (
             <EmptyState
@@ -263,8 +304,8 @@ const NotesPage: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
                 <input
                   type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  value={currentTitle}
+                  onChange={(e) => updateDraft({ title: e.target.value })}
                   placeholder="Note title..."
                   className="flex-1 bg-transparent text-lg font-semibold text-slate-900 outline-none dark:text-white"
                 />
@@ -306,10 +347,9 @@ const NotesPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Tags Bar */}
               <div className="my-3 flex flex-wrap items-center gap-2">
                 <FiTag className="h-3.5 w-3.5 text-slate-400" />
-                {tags.map((t) => (
+                {currentTags.map((t) => (
                   <span
                     key={t}
                     className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent"
@@ -317,7 +357,7 @@ const NotesPage: React.FC = () => {
                     #{t}
                     <button
                       type="button"
-                      onClick={() => setTags(tags.filter((x) => x !== t))}
+                      onClick={() => updateDraft({ tags: currentTags.filter((x) => x !== t) })}
                       aria-label={`Remove tag ${t}`}
                     >
                       <FiX className="h-3 w-3" />
@@ -335,7 +375,6 @@ const NotesPage: React.FC = () => {
                 </form>
               </div>
 
-              {/* Editor + Preview */}
               <div
                 className={`mt-2 grid gap-4 ${
                   viewMode === 'split' ? 'md:grid-cols-2' : 'grid-cols-1'
@@ -344,15 +383,15 @@ const NotesPage: React.FC = () => {
                 {viewMode !== 'preview' && (
                   <textarea
                     rows={16}
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
+                    value={currentContent}
+                    onChange={(e) => updateDraft({ content: e.target.value })}
                     placeholder="Write Markdown notes (# Heading, **bold**, `code`, - list)..."
                     className="apple-input min-h-[360px] resize-y font-mono text-xs leading-relaxed"
                   />
                 )}
                 {viewMode !== 'edit' && (
                   <div className="min-h-[360px] rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/30">
-                    <MarkdownPreview content={content} />
+                    <MarkdownPreview content={currentContent} />
                   </div>
                 )}
               </div>

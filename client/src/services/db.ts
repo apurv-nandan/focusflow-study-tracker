@@ -8,7 +8,7 @@ import {
   UserSettings,
 } from '@/types';
 import { DEFAULT_SETTINGS, toLocalDateKey } from '@/utils/constants';
-import { sanitizeSettings } from '@/utils/storage';
+import { sanitizeExportPayload, sanitizeSettings } from '@/utils/storage';
 
 const DB_NAME = 'focusflow_db';
 const DB_VERSION = 3;
@@ -517,19 +517,32 @@ export const dbService = {
     };
   },
 
-  async importAll(payload: ExportPayload): Promise<UserSettings> {
-    await this.clearAll();
+  async importAll(rawPayload: unknown): Promise<UserSettings> {
+    const validated = sanitizeExportPayload(rawPayload);
+    if (!validated) {
+      throw new Error('Invalid FocusFlow backup payload');
+    }
+
     const db = await openDB();
     const tx = db.transaction(
-      [STORES.SESSIONS, STORES.SUBJECTS, STORES.TASKS, STORES.NOTES, STORES.GOALS],
+      [STORES.SESSIONS, STORES.SUBJECTS, STORES.TASKS, STORES.NOTES, STORES.GOALS, STORES.META],
       'readwrite'
     );
 
-    (payload.sessions ?? []).forEach((s) => tx.objectStore(STORES.SESSIONS).put(s));
-    (payload.subjects ?? []).forEach((s) => tx.objectStore(STORES.SUBJECTS).put(s));
-    (payload.tasks ?? []).forEach((t) => tx.objectStore(STORES.TASKS).put(t));
-    (payload.notes ?? []).forEach((n) => tx.objectStore(STORES.NOTES).put(n));
-    tx.objectStore(STORES.GOALS).put(payload.goals ?? DEFAULT_GOALS);
+    [STORES.SESSIONS, STORES.SUBJECTS, STORES.TASKS, STORES.NOTES, STORES.GOALS].forEach((name) =>
+      tx.objectStore(name).clear()
+    );
+
+    validated.sessions.forEach((s) => tx.objectStore(STORES.SESSIONS).put(s));
+    validated.subjects.forEach((s) => tx.objectStore(STORES.SUBJECTS).put(s));
+    validated.tasks.forEach((t) => tx.objectStore(STORES.TASKS).put(t));
+    validated.notes.forEach((n) => tx.objectStore(STORES.NOTES).put(n));
+    tx.objectStore(STORES.GOALS).put(validated.goals ?? DEFAULT_GOALS);
+    tx.objectStore(STORES.META).put({
+      id: 'seed_meta',
+      schemaVersion: DB_VERSION,
+      seededAt: new Date().toISOString(),
+    } satisfies SeedMetaRecord);
 
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
@@ -537,6 +550,6 @@ export const dbService = {
       tx.onabort = () => reject(tx.error ?? new Error('Aborted importing IndexedDB data'));
     });
 
-    return sanitizeSettings({ ...DEFAULT_SETTINGS, ...(payload.settings ?? {}) });
+    return sanitizeSettings({ ...DEFAULT_SETTINGS, ...validated.settings });
   },
 };

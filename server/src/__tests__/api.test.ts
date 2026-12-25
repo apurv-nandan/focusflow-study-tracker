@@ -86,7 +86,7 @@ describe('FocusFlow Express + SQLite REST API', () => {
     expect(typeof analyticsRes.body.data.syllabusCompletionPercent).toBe('number');
   });
 
-  it('validates /settings updates cleanly', async () => {
+  it('validates /settings updates and /sync import/clear/reorder endpoints', async () => {
     const invalid = await request(app).post('/settings').send({ theme: 'invalid' });
     expect(invalid.status).toBe(400);
 
@@ -96,5 +96,36 @@ describe('FocusFlow Express + SQLite REST API', () => {
     expect(valid.status).toBe(200);
     expect(valid.body.data.theme).toBe('dark');
     expect(valid.body.data.pomodoroDuration).toBe(30);
+
+    const importBad = await request(app).post('/sync/import').send({});
+    expect(importBad.status).toBe(400);
+
+    const importOk = await request(app)
+      .post('/sync/import')
+      .send({
+        sessions: [
+          {
+            id: 'imp-1',
+            date: '2026-12-25',
+            startTime: '2026-12-25T10:00:00.000Z',
+            endTime: '2026-12-25T10:25:00.000Z',
+            durationMinutes: 25,
+            mode: 'pomodoro',
+            subjectName: 'DSA',
+            topicName: 'Arrays',
+            notes: '',
+            createdAt: '2026-12-25T10:25:00.000Z',
+          },
+        ],
+        subjects: [],
+        tasks: [],
+        notes: [],
+      });
+    expect(importOk.status).toBe(200);
+    expect((await request(app).get('/sessions')).body.data).toHaveLength(1);
+
+    const clearRes = await request(app).delete('/sync/clear');
+    expect(clearRes.status).toBe(200);
+    expect((await request(app).get('/sessions')).body.data).toHaveLength(0);
   });
 });

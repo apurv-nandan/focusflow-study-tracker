@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../middleware/errorHandler.js';
 import { StorageAdapter } from '../services/storageService.js';
 import { PomodoroSession } from '../types/index.js';
+import { toLocalDateKey } from '../utils/date.js';
 import { sendSuccess } from '../utils/response.js';
 
 const VALID_MODES = new Set<PomodoroSession['mode']>(['pomodoro', 'shortBreak', 'longBreak']);
@@ -97,10 +98,11 @@ export const createSessionsController = (storage: StorageAdapter) => ({
       }
 
       const body = req.body as Partial<PomodoroSession>;
-      const now = new Date().toISOString();
+      const nowDate = new Date();
+      const now = nowDate.toISOString();
       const session: PomodoroSession = {
         id: typeof body.id === 'string' && body.id.trim() ? body.id.trim() : randomUUID(),
-        date: sanitized.date ?? now.slice(0, 10),
+        date: sanitized.date ?? toLocalDateKey(nowDate),
         startTime: sanitized.startTime ?? now,
         endTime: sanitized.endTime ?? now,
         durationMinutes: sanitized.durationMinutes,

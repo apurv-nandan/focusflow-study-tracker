@@ -11,14 +11,24 @@ import {
   FiSearch,
   FiTrash2,
 } from 'react-icons/fi';
+import { useSearchParams } from 'react-router-dom';
 import { EmptyState, LoadingState } from '@/components/StateFeedback';
 import { useStudyData } from '@/context/StudyDataContext';
 import { Subject, Subtopic, Topic } from '@/types';
 import { ACCENT_COLORS, calculateSubjectProgress } from '@/utils/constants';
 
 const SyllabusPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { isLoading, subjects, saveSubject, saveAllSubjects, deleteSubject } = useStudyData();
   const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    const qParam = searchParams.get('q');
+    if (qParam !== null) {
+      setSearch(qParam);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
   const [expandedSubjects, setExpandedSubjects] = useState<Record<string, boolean>>({});
   const [expandedTopics, setExpandedTopics] = useState<Record<string, boolean>>({});
 
@@ -110,7 +120,11 @@ const SyllabusPage: React.FC = () => {
     feedbackTimerRef.current = window.setTimeout(() => setSubjectSuccess(null), 3000);
   };
 
-  const handleAddTopic = async (subject: Subject) => {
+  const getOriginalSubject = (subject: Subject): Subject =>
+    subjects.find((s) => s.id === subject.id) ?? subject;
+
+  const handleAddTopic = async (filteredOrFullSubject: Subject) => {
+    const subject = getOriginalSubject(filteredOrFullSubject);
     const title = (newTopicTitleBySubject[subject.id] ?? '').trim();
     if (!title) return;
     const nextTopic: Topic = {
@@ -124,7 +138,8 @@ const SyllabusPage: React.FC = () => {
     setNewTopicTitleBySubject((prev) => ({ ...prev, [subject.id]: '' }));
   };
 
-  const handleAddSubtopic = async (subject: Subject, topicId: string) => {
+  const handleAddSubtopic = async (filteredOrFullSubject: Subject, topicId: string) => {
+    const subject = getOriginalSubject(filteredOrFullSubject);
     const title = (newSubtopicTitleByTopic[topicId] ?? '').trim();
     if (!title) return;
     const updatedTopics = subject.topics.map((t) => {
@@ -141,7 +156,8 @@ const SyllabusPage: React.FC = () => {
     setNewSubtopicTitleByTopic((prev) => ({ ...prev, [topicId]: '' }));
   };
 
-  const toggleTopic = async (subject: Subject, topicId: string) => {
+  const toggleTopic = async (filteredOrFullSubject: Subject, topicId: string) => {
+    const subject = getOriginalSubject(filteredOrFullSubject);
     const updatedTopics = subject.topics.map((t) => {
       if (t.id !== topicId) return t;
       const nextCompleted = !t.completed;
@@ -154,7 +170,12 @@ const SyllabusPage: React.FC = () => {
     await saveSubject({ ...subject, topics: updatedTopics });
   };
 
-  const toggleSubtopic = async (subject: Subject, topicId: string, subtopicId: string) => {
+  const toggleSubtopic = async (
+    filteredOrFullSubject: Subject,
+    topicId: string,
+    subtopicId: string
+  ) => {
+    const subject = getOriginalSubject(filteredOrFullSubject);
     const updatedTopics = subject.topics.map((t) => {
       if (t.id !== topicId) return t;
       const nextSubtopics = t.subtopics.map((st) =>
@@ -166,14 +187,20 @@ const SyllabusPage: React.FC = () => {
     await saveSubject({ ...subject, topics: updatedTopics });
   };
 
-  const deleteTopic = async (subject: Subject, topicId: string) => {
+  const deleteTopic = async (filteredOrFullSubject: Subject, topicId: string) => {
+    const subject = getOriginalSubject(filteredOrFullSubject);
     await saveSubject({
       ...subject,
       topics: subject.topics.filter((t) => t.id !== topicId),
     });
   };
 
-  const deleteSubtopic = async (subject: Subject, topicId: string, subtopicId: string) => {
+  const deleteSubtopic = async (
+    filteredOrFullSubject: Subject,
+    topicId: string,
+    subtopicId: string
+  ) => {
+    const subject = getOriginalSubject(filteredOrFullSubject);
     const updatedTopics = subject.topics.map((t) => {
       if (t.id !== topicId) return t;
       const nextSubtopics = t.subtopics.filter((st) => st.id !== subtopicId);
@@ -196,7 +223,8 @@ const SyllabusPage: React.FC = () => {
     await saveAllSubjects(reordered);
   };
 
-  const handleTopicDrop = async (subject: Subject, targetTopicId: string) => {
+  const handleTopicDrop = async (filteredOrFullSubject: Subject, targetTopicId: string) => {
+    const subject = getOriginalSubject(filteredOrFullSubject);
     if (
       !draggedTopic ||
       draggedTopic.subjectId !== subject.id ||
@@ -348,7 +376,8 @@ const SyllabusPage: React.FC = () => {
                         onSubmit={async (e) => {
                           e.preventDefault();
                           if (editingSubjectName.trim()) {
-                            await saveSubject({ ...subject, name: editingSubjectName.trim() });
+                            const original = getOriginalSubject(subject);
+                            await saveSubject({ ...original, name: editingSubjectName.trim() });
                           }
                           setEditingSubjectId(null);
                         }}

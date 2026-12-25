@@ -9,6 +9,7 @@ import {
   FiSkipForward,
   FiX,
 } from 'react-icons/fi';
+import { NumberInput } from '@/components/NumberInput';
 import { ProgressRing } from '@/components/ProgressRing';
 import { useSettings } from '@/context/SettingsContext';
 import { useStudyData } from '@/context/StudyDataContext';
@@ -275,40 +276,34 @@ const TimerPage: React.FC = () => {
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className="mb-1 block text-xs text-slate-500">Focus</label>
-                <input
-                  type="number"
+                <NumberInput
                   min={1}
                   max={180}
+                  ariaLabel="Focus duration in minutes"
                   value={settings.pomodoroDuration}
-                  onChange={(e) =>
-                    updateSettings({ pomodoroDuration: Math.max(1, Number(e.target.value)) })
-                  }
+                  onChangeValue={(v) => updateSettings({ pomodoroDuration: v })}
                   className="apple-input text-center"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs text-slate-500">Short</label>
-                <input
-                  type="number"
+                <NumberInput
                   min={1}
                   max={60}
+                  ariaLabel="Short break duration in minutes"
                   value={settings.shortBreakDuration}
-                  onChange={(e) =>
-                    updateSettings({ shortBreakDuration: Math.max(1, Number(e.target.value)) })
-                  }
+                  onChangeValue={(v) => updateSettings({ shortBreakDuration: v })}
                   className="apple-input text-center"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs text-slate-500">Long</label>
-                <input
-                  type="number"
+                <NumberInput
                   min={1}
                   max={90}
+                  ariaLabel="Long break duration in minutes"
                   value={settings.longBreakDuration}
-                  onChange={(e) =>
-                    updateSettings({ longBreakDuration: Math.max(1, Number(e.target.value)) })
-                  }
+                  onChangeValue={(v) => updateSettings({ longBreakDuration: v })}
                   className="apple-input text-center"
                 />
               </div>

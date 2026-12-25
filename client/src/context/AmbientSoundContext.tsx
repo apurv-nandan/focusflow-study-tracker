@@ -1,4 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useSettings } from '@/context/SettingsContext';
 import { soundEngine } from '@/services/soundEngine';
 import { AmbientSoundId } from '@/types';
@@ -23,10 +31,21 @@ export const AmbientSoundProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const selectedSound = settings.selectedSound;
   const volume = settings.soundVolume;
   const loop = settings.soundLoop;
+  const prevSoundRef = useRef<AmbientSoundId>(selectedSound);
 
   useEffect(() => {
     soundEngine.setVolume(volume);
   }, [volume]);
+
+  // Keep currently playing audio synchronized when default sound changes from Settings
+  useEffect(() => {
+    if (prevSoundRef.current !== selectedSound) {
+      prevSoundRef.current = selectedSound;
+      if (isPlaying) {
+        soundEngine.play(selectedSound, volume, loop, () => setIsPlaying(false));
+      }
+    }
+  }, [isPlaying, loop, selectedSound, volume]);
 
   useEffect(() => {
     return () => {
@@ -46,6 +65,7 @@ export const AmbientSoundProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const selectSound = useCallback(
     (sound: AmbientSoundId, autoPlay = true) => {
+      prevSoundRef.current = sound;
       updateSettings({ selectedSound: sound });
       if (isPlaying || autoPlay) {
         soundEngine.play(sound, volume, loop, () => setIsPlaying(false));

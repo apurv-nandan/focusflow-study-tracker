@@ -1,14 +1,24 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FiClock, FiSearch, FiTrash2 } from 'react-icons/fi';
+import { useSearchParams } from 'react-router-dom';
 import { EmptyState, LoadingState } from '@/components/StateFeedback';
 import { useStudyData } from '@/context/StudyDataContext';
 import { formatMinutesHuman } from '@/utils/constants';
 
 const HistoryPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { isLoading, sessions, updateSession, deleteSession } = useStudyData();
   const [search, setSearch] = useState('');
   const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
   const [notesDraft, setNotesDraft] = useState('');
+
+  useEffect(() => {
+    const qParam = searchParams.get('q');
+    if (qParam !== null) {
+      setSearch(qParam);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
