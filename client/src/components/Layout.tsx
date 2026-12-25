@@ -22,7 +22,7 @@ import { FloatingTimerWidget } from '@/components/FloatingTimerWidget';
 import { SearchModal } from '@/components/SearchModal';
 import { useAmbientSound } from '@/context/AmbientSoundContext';
 import { useSettings } from '@/context/SettingsContext';
-import { useTimer } from '@/context/TimerContext';
+import { useTimerActions } from '@/context/TimerContext';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 
 const NAV_ITEMS = [
@@ -41,7 +41,7 @@ const NAV_ITEMS = [
 export const Layout: React.FC = () => {
   const navigate = useNavigate();
   const { resolvedTheme, updateSettings } = useSettings();
-  const { toggleStartPause, isFullscreen, setIsFullscreen } = useTimer();
+  const { toggleStartPause, isFullscreen, setIsFullscreen } = useTimerActions();
   const { isPlaying, togglePlay } = useAmbientSound();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);

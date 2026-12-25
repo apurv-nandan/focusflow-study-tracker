@@ -1,7 +1,16 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { apiService } from '@/services/api';
 import { UserSettings } from '@/types';
 import { DEFAULT_SETTINGS, hexToRgbTuple } from '@/utils/constants';
+import { safeLocalStorageGet, safeLocalStorageSet, sanitizeSettings } from '@/utils/storage';
 
 const SETTINGS_STORAGE_KEY = 'focusflow_settings_v1';
 
@@ -15,21 +24,15 @@ interface SettingsContextValue {
 
 const SettingsContext = createContext<SettingsContextValue | undefined>(undefined);
 
-const loadStoredSettings = (): UserSettings => {
-  try {
-    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<UserSettings>) };
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-};
+const loadStoredSettings = (): UserSettings =>
+  safeLocalStorageGet(SETTINGS_STORAGE_KEY, sanitizeSettings, DEFAULT_SETTINGS);
 
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [settings, setSettings] = useState<UserSettings>(loadStoredSettings);
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(
     () => window.matchMedia('(prefers-color-scheme: dark)').matches
   );
+  const hasMountedRef = useRef(false);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -48,20 +51,24 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [resolvedTheme, settings.accentColor]);
 
   useEffect(() => {
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    safeLocalStorageSet(SETTINGS_STORAGE_KEY, settings);
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
     void apiService.syncSettings(settings);
   }, [settings]);
 
   const updateSettings = useCallback((updates: Partial<UserSettings>) => {
-    setSettings((prev) => ({ ...prev, ...updates }));
+    setSettings((prev) => sanitizeSettings({ ...prev, ...updates }));
   }, []);
 
   const resetSettings = useCallback(() => {
-    setSettings(DEFAULT_SETTINGS);
+    setSettings({ ...DEFAULT_SETTINGS });
   }, []);
 
   const replaceSettings = useCallback((next: UserSettings) => {
-    setSettings({ ...DEFAULT_SETTINGS, ...next });
+    setSettings(sanitizeSettings(next));
   }, []);
 
   const value = useMemo(

@@ -5,13 +5,13 @@ import { useNavigate } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { LoadingState } from '@/components/StateFeedback';
 import { useStudyData } from '@/context/StudyDataContext';
-import { useTimer } from '@/context/TimerContext';
+import { useTimerActions } from '@/context/TimerContext';
 import { computeStreaks, formatMinutesHuman, toLocalDateKey } from '@/utils/constants';
 
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { isLoading, sessions, tasks, goals } = useStudyData();
-  const { start, status } = useTimer();
+  const { startIfIdle } = useTimerActions();
 
   const stats = useMemo(() => {
     const todayKey = toLocalDateKey();
@@ -50,7 +50,7 @@ const DashboardPage: React.FC = () => {
   if (isLoading) return <LoadingState />;
 
   const handleQuickStart = () => {
-    if (status === 'idle') start();
+    startIfIdle();
     navigate('/timer');
   };
 

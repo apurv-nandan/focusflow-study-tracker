@@ -48,7 +48,7 @@ const NotesPage: React.FC = () => {
     }
   }, [activeNote?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Debounced autosave
+  // Debounced autosave with flush on note switch or unmount
   useEffect(() => {
     if (!activeNote) return;
     if (
@@ -60,16 +60,24 @@ const NotesPage: React.FC = () => {
     }
 
     setSaveState('saving');
-    const timer = window.setTimeout(() => {
+    let flushed = false;
+    const flushSave = () => {
+      if (flushed) return;
+      flushed = true;
       void saveNote({
         ...activeNote,
         title,
         content,
         tags,
       }).then(() => setSaveState('saved'));
-    }, 450);
+    };
 
-    return () => window.clearTimeout(timer);
+    const timer = window.setTimeout(flushSave, 450);
+
+    return () => {
+      window.clearTimeout(timer);
+      flushSave();
+    };
   }, [activeNote, content, saveNote, tags, title]);
 
   const allTags = useMemo(() => {

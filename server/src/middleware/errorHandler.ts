@@ -22,6 +22,17 @@ export const errorHandler = (
   res: Response,
   _next: NextFunction
 ): void => {
+  if (err instanceof SyntaxError && 'body' in err) {
+    res.status(400).json({
+      success: false,
+      error: {
+        message: 'Malformed JSON request payload',
+        statusCode: 400,
+      },
+    });
+    return;
+  }
+
   const statusCode = err instanceof AppError ? err.statusCode : 500;
   const message =
     err instanceof AppError ? err.message : 'An unexpected internal server error occurred';
@@ -42,7 +53,7 @@ export const errorHandler = (
 export const requireFields = (fields: string[]) => {
   return (req: Request, _res: Response, next: NextFunction): void => {
     const body = req.body as Record<string, unknown> | undefined;
-    if (!body || typeof body !== 'object') {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
       next(new AppError('Request body must be a JSON object', 400));
       return;
     }

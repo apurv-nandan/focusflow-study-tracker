@@ -1,7 +1,7 @@
 import confetti from 'canvas-confetti';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { apiService } from '@/services/api';
-import { dbService, DEFAULT_GOALS, STORES } from '@/services/db';
+import { DEFAULT_GOALS } from '@/services/db';
+import { studyRepository } from '@/services/studyRepository';
 import {
   ExportPayload,
   PomodoroSession,
@@ -15,6 +15,7 @@ import { toLocalDateKey } from '@/utils/constants';
 
 interface StudyDataContextValue {
   isLoading: boolean;
+  backendOnline: boolean;
   sessions: PomodoroSession[];
   subjects: Subject[];
   tasks: StudyTask[];
@@ -52,43 +53,31 @@ const triggerGoalCelebration = () => {
 
 export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
+  const [backendOnline, setBackendOnline] = useState(false);
   const [sessions, setSessions] = useState<PomodoroSession[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [notes, setNotes] = useState<StudyNote[]>([]);
   const [goals, setGoals] = useState<StudyGoals>(DEFAULT_GOALS);
 
-  const loadAllFromDB = useCallback(async () => {
+  const loadAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      await dbService.ensureSeeded();
-      const [dbSessions, dbSubjects, dbTasks, dbNotes, dbGoals] = await Promise.all([
-        dbService.getAll<PomodoroSession>(STORES.SESSIONS),
-        dbService.getAll<Subject>(STORES.SUBJECTS),
-        dbService.getAll<StudyTask>(STORES.TASKS),
-        dbService.getAll<StudyNote>(STORES.NOTES),
-        dbService.getById<StudyGoals>(STORES.GOALS, 'goals'),
-      ]);
-
-      setSessions(
-        dbSessions.sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime())
-      );
-      setSubjects(dbSubjects.sort((a, b) => a.order - b.order));
-      setTasks(
-        dbTasks.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      );
-      setNotes(
-        dbNotes.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-      );
-      setGoals(dbGoals ?? DEFAULT_GOALS);
+      const snapshot = await studyRepository.loadSnapshot();
+      setSessions(snapshot.sessions);
+      setSubjects(snapshot.subjects);
+      setTasks(snapshot.tasks);
+      setNotes(snapshot.notes);
+      setGoals(snapshot.goals);
+      setBackendOnline(snapshot.backendOnline);
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadAllFromDB();
-  }, [loadAllFromDB]);
+    void loadAll();
+  }, [loadAll]);
 
   const addSession = useCallback(
     async (session: PomodoroSession) => {
@@ -97,9 +86,8 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         .filter((s) => s.mode === 'pomodoro' && s.date === todayKey)
         .reduce((acc, s) => acc + s.durationMinutes, 0);
 
-      await dbService.put(STORES.SESSIONS, session);
+      await studyRepository.createSession(session);
       setSessions((prev) => [session, ...prev]);
-      void apiService.syncCreateSession(session);
 
       if (session.mode === 'pomodoro' && session.date === todayKey) {
         const nextTodayMinutes = previousTodayMinutes + session.durationMinutes;
@@ -116,22 +104,20 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const existing = sessions.find((s) => s.id === id);
       if (!existing) return;
       const updated = { ...existing, ...updates };
-      await dbService.put(STORES.SESSIONS, updated);
+      await studyRepository.updateSession(updated, updates);
       setSessions((prev) => prev.map((s) => (s.id === id ? updated : s)));
-      void apiService.syncUpdateSession(id, updates);
     },
     [sessions]
   );
 
   const deleteSession = useCallback(async (id: string) => {
-    await dbService.delete(STORES.SESSIONS, id);
+    await studyRepository.deleteSession(id);
     setSessions((prev) => prev.filter((s) => s.id !== id));
-    void apiService.syncDeleteSession(id);
   }, []);
 
   const saveSubject = useCallback(async (subject: Subject, isNew = false) => {
     const nextSubject = { ...subject, updatedAt: new Date().toISOString() };
-    await dbService.put(STORES.SUBJECTS, nextSubject);
+    await studyRepository.saveSubject(nextSubject, isNew);
     setSubjects((prev) => {
       const exists = prev.some((s) => s.id === nextSubject.id);
       const next = exists
@@ -139,27 +125,21 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         : [...prev, nextSubject];
       return next.sort((a, b) => a.order - b.order);
     });
-    if (isNew) {
-      void apiService.syncCreateSubject(nextSubject);
-    } else {
-      void apiService.syncUpdateSubject(nextSubject.id, nextSubject);
-    }
   }, []);
 
   const saveAllSubjects = useCallback(async (nextSubjects: Subject[]) => {
-    await dbService.putMany(STORES.SUBJECTS, nextSubjects);
+    await studyRepository.saveAllSubjects(nextSubjects);
     setSubjects([...nextSubjects].sort((a, b) => a.order - b.order));
   }, []);
 
   const deleteSubject = useCallback(async (id: string) => {
-    await dbService.delete(STORES.SUBJECTS, id);
+    await studyRepository.deleteSubject(id);
     setSubjects((prev) => prev.filter((s) => s.id !== id));
-    void apiService.syncDeleteSubject(id);
   }, []);
 
   const saveTask = useCallback(async (task: StudyTask) => {
     const nextTask = { ...task, updatedAt: new Date().toISOString() };
-    await dbService.put(STORES.TASKS, nextTask);
+    await studyRepository.saveTask(nextTask);
     setTasks((prev) => {
       const exists = prev.some((t) => t.id === nextTask.id);
       return exists ? prev.map((t) => (t.id === nextTask.id ? nextTask : t)) : [nextTask, ...prev];
@@ -167,13 +147,13 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   const deleteTask = useCallback(async (id: string) => {
-    await dbService.delete(STORES.TASKS, id);
+    await studyRepository.deleteTask(id);
     setTasks((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
   const saveNote = useCallback(async (note: StudyNote) => {
     const nextNote = { ...note, updatedAt: new Date().toISOString() };
-    await dbService.put(STORES.NOTES, nextNote);
+    await studyRepository.saveNote(nextNote);
     setNotes((prev) => {
       const exists = prev.some((n) => n.id === nextNote.id);
       const updated = exists
@@ -186,42 +166,42 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   const deleteNote = useCallback(async (id: string) => {
-    await dbService.delete(STORES.NOTES, id);
+    await studyRepository.deleteNote(id);
     setNotes((prev) => prev.filter((n) => n.id !== id));
   }, []);
 
   const saveGoals = useCallback(async (nextGoals: StudyGoals) => {
     const updated = { ...nextGoals, id: 'goals' as const, updatedAt: new Date().toISOString() };
-    await dbService.put(STORES.GOALS, updated);
+    await studyRepository.saveGoals(updated);
     setGoals(updated);
   }, []);
 
   const exportAllData = useCallback((settings: UserSettings) => {
-    return dbService.exportAll(settings);
+    return studyRepository.exportAll(settings);
   }, []);
 
   const importAllData = useCallback(
     async (payload: ExportPayload) => {
-      const restoredSettings = await dbService.importAll(payload);
-      await loadAllFromDB();
+      const restoredSettings = await studyRepository.importAll(payload);
+      await loadAll();
       return restoredSettings;
     },
-    [loadAllFromDB]
+    [loadAll]
   );
 
   const clearAllData = useCallback(async () => {
-    await dbService.clearAll();
+    await studyRepository.clearAll();
     setSessions([]);
     setSubjects([]);
     setTasks([]);
     setNotes([]);
     setGoals(DEFAULT_GOALS);
-    await dbService.put(STORES.GOALS, DEFAULT_GOALS);
   }, []);
 
   const value = useMemo(
     () => ({
       isLoading,
+      backendOnline,
       sessions,
       subjects,
       tasks,
@@ -244,6 +224,7 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }),
     [
       isLoading,
+      backendOnline,
       sessions,
       subjects,
       tasks,

@@ -2,21 +2,25 @@
 
 ## Overview
 
-FocusFlow is designed with an **offline-first client architecture** paired with a **modular Express + TypeScript REST API** so that future cloud sync can be enabled without refactoring frontend components.
+FocusFlow uses an **offline-first client repository architecture** paired with a **modular Express + TypeScript REST API**.
+
+```text
+Frontend Pages & Contexts
+         │
+         ▼
+  studyRepository (client/src/services/studyRepository.ts)
+   ├──► Express API Service (client/src/services/api.ts) [Primary Sync when Online]
+   └──► IndexedDB Service (client/src/services/db.ts)     [Offline Store & Fallback]
+```
 
 ## Storage Layers
 
-1. **`localStorage` (`focusflow_settings_v1`)**
-   - Persists UI and timer preferences (`theme`, `accentColor`, Pomodoro/break durations, auto-start toggles, notification flags, ambient sound selection & volume).
-   - Managed by `SettingsContext`.
-2. **IndexedDB (`focusflow_db`)**
-   - Persists study entities across five object stores:
-     - `sessions` (completed Pomodoro/break logs)
-     - `subjects` (nested Subject -> Topic -> Subtopic tree)
-     - `tasks` (Daily Study Planner tasks)
-     - `notes` (Markdown notes + tags)
-     - `goals` (Daily/weekly/monthly focus targets)
-   - Managed by `dbService` (`client/src/services/db.ts`) and `StudyDataContext`.
+1. **`localStorage`** (`client/src/utils/storage.ts`)
+   - `focusflow_settings_v1`: Theme, accent color, durations, notifications, auto-start, ambient sound selection & volume — sanitized with strict schema bounds on read/write.
+   - `focusflow_timer_state_v1`: Active Pomodoro timer snapshot (`mode`, `status`, `targetEndTimeMs`, `secondsLeft`, `completedPomodorosInCycle`, selected subject/topic/notes) enabling seamless recovery across refreshes and background tab throttling.
+2. **IndexedDB (`focusflow_db`, v2)**
+   - Object stores: `sessions` (with `by_date` index), `subjects`, `tasks` (with `by_date` index), `notes`, and `goals`.
+   - Handles `onblocked`, `onversionchange`, `onclose`, and transaction abort/error rejection cleanly.
 3. **Express REST API (`/server`)**
-   - Exposes `/health`, `/settings`, `/sessions`, `/subjects`, and `/analytics`.
-   - Uses a `StorageAdapter` repository interface (`server/src/services/storageService.ts`), currently implemented in-memory (`InMemoryStorageService`) so replacing it with SQLite/PostgreSQL/MongoDB requires changing only the adapter.
+   - Strict input validation & sanitization in controllers, malformed JSON `400` handling, Helmet security headers, and explicit CORS allowlist.
+   - Backed by `StorageAdapter` (`server/src/services/storageService.ts`), allowing drop-in replacement with SQLite/PostgreSQL/MongoDB.

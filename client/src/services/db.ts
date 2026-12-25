@@ -8,9 +8,10 @@ import {
   UserSettings,
 } from '@/types';
 import { DEFAULT_SETTINGS, toLocalDateKey } from '@/utils/constants';
+import { sanitizeSettings } from '@/utils/storage';
 
 const DB_NAME = 'focusflow_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export const STORES = {
   SESSIONS: 'sessions',
@@ -274,30 +275,65 @@ let dbPromise: Promise<IDBDatabase> | null = null;
 const openDB = (): Promise<IDBDatabase> => {
   if (dbPromise) return dbPromise;
 
-  dbPromise = new Promise((resolve, reject) => {
+  if (typeof indexedDB === 'undefined') {
+    return Promise.reject(new Error('IndexedDB is unavailable in this environment'));
+  }
+
+  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(STORES.SESSIONS)) {
-        db.createObjectStore(STORES.SESSIONS, { keyPath: 'id' });
+      const tx = request.transaction;
+
+      const sessionsStore = db.objectStoreNames.contains(STORES.SESSIONS)
+        ? tx?.objectStore(STORES.SESSIONS)
+        : db.createObjectStore(STORES.SESSIONS, { keyPath: 'id' });
+      if (sessionsStore && !sessionsStore.indexNames.contains('by_date')) {
+        sessionsStore.createIndex('by_date', 'date', { unique: false });
       }
+
       if (!db.objectStoreNames.contains(STORES.SUBJECTS)) {
         db.createObjectStore(STORES.SUBJECTS, { keyPath: 'id' });
       }
-      if (!db.objectStoreNames.contains(STORES.TASKS)) {
-        db.createObjectStore(STORES.TASKS, { keyPath: 'id' });
+
+      const tasksStore = db.objectStoreNames.contains(STORES.TASKS)
+        ? tx?.objectStore(STORES.TASKS)
+        : db.createObjectStore(STORES.TASKS, { keyPath: 'id' });
+      if (tasksStore && !tasksStore.indexNames.contains('by_date')) {
+        tasksStore.createIndex('by_date', 'date', { unique: false });
       }
+
       if (!db.objectStoreNames.contains(STORES.NOTES)) {
         db.createObjectStore(STORES.NOTES, { keyPath: 'id' });
       }
+
       if (!db.objectStoreNames.contains(STORES.GOALS)) {
         db.createObjectStore(STORES.GOALS, { keyPath: 'id' });
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('Failed to open IndexedDB'));
+    request.onblocked = () => {
+      dbPromise = null;
+      reject(new Error('IndexedDB upgrade blocked by another open tab'));
+    };
+
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      db.onclose = () => {
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+
+    request.onerror = () => {
+      dbPromise = null;
+      reject(request.error ?? new Error('Failed to open IndexedDB'));
+    };
   });
 
   return dbPromise;
@@ -313,15 +349,22 @@ const runTransaction = async <T>(
     const tx = db.transaction(storeName, mode);
     const store = tx.objectStore(storeName);
     const request = executor(store);
-    request.onsuccess = () => resolve(request.result);
+    let resultValue: T;
+
+    request.onsuccess = () => {
+      resultValue = request.result;
+    };
     request.onerror = () => reject(request.error ?? new Error(`IndexedDB error in ${storeName}`));
+    tx.oncomplete = () => resolve(resultValue);
+    tx.onerror = () =>
+      reject(tx.error ?? new Error(`IndexedDB transaction failed in ${storeName}`));
+    tx.onabort = () =>
+      reject(tx.error ?? new Error(`IndexedDB transaction aborted in ${storeName}`));
   });
 };
 
 export const dbService = {
   async ensureSeeded(): Promise<void> {
-    if (localStorage.getItem(SEED_FLAG_KEY) === 'true') return;
-
     const [subjects, sessions, tasks, notes, goals] = await Promise.all([
       this.getAll<Subject>(STORES.SUBJECTS),
       this.getAll<PomodoroSession>(STORES.SESSIONS),
@@ -330,24 +373,35 @@ export const dbService = {
       this.getById<StudyGoals>(STORES.GOALS, 'goals'),
     ]);
 
+    const alreadySeeded = localStorage.getItem(SEED_FLAG_KEY) === 'true';
+    const isEmptyDatabase =
+      subjects.length === 0 && sessions.length === 0 && tasks.length === 0 && notes.length === 0;
+
+    if (alreadySeeded && !isEmptyDatabase && goals) {
+      return;
+    }
+
     const db = await openDB();
     const tx = db.transaction(
       [STORES.SUBJECTS, STORES.SESSIONS, STORES.TASKS, STORES.NOTES, STORES.GOALS],
       'readwrite'
     );
 
-    if (subjects.length === 0) {
-      getSeedSubjects().forEach((item) => tx.objectStore(STORES.SUBJECTS).put(item));
+    if (!alreadySeeded || isEmptyDatabase) {
+      if (subjects.length === 0) {
+        getSeedSubjects().forEach((item) => tx.objectStore(STORES.SUBJECTS).put(item));
+      }
+      if (sessions.length === 0) {
+        getSeedSessions().forEach((item) => tx.objectStore(STORES.SESSIONS).put(item));
+      }
+      if (tasks.length === 0) {
+        getSeedTasks().forEach((item) => tx.objectStore(STORES.TASKS).put(item));
+      }
+      if (notes.length === 0) {
+        getSeedNotes().forEach((item) => tx.objectStore(STORES.NOTES).put(item));
+      }
     }
-    if (sessions.length === 0) {
-      getSeedSessions().forEach((item) => tx.objectStore(STORES.SESSIONS).put(item));
-    }
-    if (tasks.length === 0) {
-      getSeedTasks().forEach((item) => tx.objectStore(STORES.TASKS).put(item));
-    }
-    if (notes.length === 0) {
-      getSeedNotes().forEach((item) => tx.objectStore(STORES.NOTES).put(item));
-    }
+
     if (!goals) {
       tx.objectStore(STORES.GOALS).put(DEFAULT_GOALS);
     }
@@ -355,9 +409,14 @@ export const dbService = {
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed seeding IndexedDB'));
+      tx.onabort = () => reject(tx.error ?? new Error('Aborted seeding IndexedDB'));
     });
 
-    localStorage.setItem(SEED_FLAG_KEY, 'true');
+    try {
+      localStorage.setItem(SEED_FLAG_KEY, 'true');
+    } catch {
+      // Ignore storage quota errors
+    }
   },
 
   async getAll<T>(storeName: StoreName): Promise<T[]> {
@@ -375,6 +434,7 @@ export const dbService = {
   },
 
   async putMany<T>(storeName: StoreName, values: T[]): Promise<void> {
+    if (values.length === 0) return;
     const db = await openDB();
     const tx = db.transaction(storeName, 'readwrite');
     const store = tx.objectStore(storeName);
@@ -382,6 +442,7 @@ export const dbService = {
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error(`Failed batch put in ${storeName}`));
+      tx.onabort = () => reject(tx.error ?? new Error(`Aborted batch put in ${storeName}`));
     });
   },
 
@@ -399,7 +460,13 @@ export const dbService = {
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed clearing IndexedDB'));
+      tx.onabort = () => reject(tx.error ?? new Error('Aborted clearing IndexedDB'));
     });
+    try {
+      localStorage.setItem(SEED_FLAG_KEY, 'true');
+    } catch {
+      // Ignore storage errors
+    }
   },
 
   async exportAll(settings: UserSettings): Promise<ExportPayload> {
@@ -440,9 +507,14 @@ export const dbService = {
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed importing IndexedDB data'));
+      tx.onabort = () => reject(tx.error ?? new Error('Aborted importing IndexedDB data'));
     });
 
-    localStorage.setItem(SEED_FLAG_KEY, 'true');
-    return { ...DEFAULT_SETTINGS, ...(payload.settings ?? {}) };
+    try {
+      localStorage.setItem(SEED_FLAG_KEY, 'true');
+    } catch {
+      // Ignore storage errors
+    }
+    return sanitizeSettings({ ...DEFAULT_SETTINGS, ...(payload.settings ?? {}) });
   },
 };

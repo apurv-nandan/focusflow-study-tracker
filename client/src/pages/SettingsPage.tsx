@@ -2,8 +2,9 @@ import React, { useRef, useState } from 'react';
 import { FiDownload, FiMonitor, FiMoon, FiSun, FiTrash2, FiUpload } from 'react-icons/fi';
 import { useSettings } from '@/context/SettingsContext';
 import { useStudyData } from '@/context/StudyDataContext';
-import { AmbientSoundId, ExportPayload, ThemeMode } from '@/types';
+import { AmbientSoundId, ThemeMode } from '@/types';
 import { ACCENT_COLORS, AMBIENT_SOUNDS } from '@/utils/constants';
+import { sanitizeExportPayload } from '@/utils/storage';
 
 const SettingsPage: React.FC = () => {
   const { settings, updateSettings, resetSettings, replaceSettings } = useSettings();
@@ -34,8 +35,13 @@ const SettingsPage: React.FC = () => {
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as ExportPayload;
-      const restoredSettings = await importAllData(parsed);
+      const raw: unknown = JSON.parse(text);
+      const validated = sanitizeExportPayload(raw);
+      if (!validated) {
+        showStatus('Invalid FocusFlow backup schema.');
+        return;
+      }
+      const restoredSettings = await importAllData(validated);
       replaceSettings(restoredSettings);
       showStatus('Study data & settings imported!');
     } catch {
