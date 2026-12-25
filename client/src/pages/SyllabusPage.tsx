@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FiBookOpen,
   FiCheck,
@@ -24,6 +24,18 @@ const SyllabusPage: React.FC = () => {
 
   const [newSubjectName, setNewSubjectName] = useState('');
   const [newSubjectColor, setNewSubjectColor] = useState<string>(ACCENT_COLORS[0].hex);
+  const [subjectError, setSubjectError] = useState<string | null>(null);
+  const [subjectSuccess, setSubjectSuccess] = useState<string | null>(null);
+  const subjectInputRef = useRef<HTMLInputElement>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
   const [newTopicTitleBySubject, setNewTopicTitleBySubject] = useState<Record<string, string>>({});
   const [newSubtopicTitleByTopic, setNewSubtopicTitleByTopic] = useState<Record<string, string>>(
     {}
@@ -73,7 +85,13 @@ const SyllabusPage: React.FC = () => {
   const handleAddSubject = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newSubjectName.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setSubjectError('Please enter a subject name first (e.g. System Design).');
+      setSubjectSuccess(null);
+      subjectInputRef.current?.focus();
+      return;
+    }
+    setSubjectError(null);
     const now = new Date().toISOString();
     const subject: Subject = {
       id: crypto.randomUUID(),
@@ -86,6 +104,10 @@ const SyllabusPage: React.FC = () => {
     };
     await saveSubject(subject, true);
     setNewSubjectName('');
+    setSearch('');
+    setSubjectSuccess(`Added "${trimmed}" to your syllabus.`);
+    if (feedbackTimerRef.current !== null) window.clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = window.setTimeout(() => setSubjectSuccess(null), 3000);
   };
 
   const handleAddTopic = async (subject: Subject) => {
@@ -216,26 +238,45 @@ const SyllabusPage: React.FC = () => {
       <div className="grid gap-4 lg:grid-cols-5">
         <form
           onSubmit={handleAddSubject}
-          className="apple-card flex flex-wrap items-center gap-3 p-4 lg:col-span-3"
+          className="apple-card flex flex-col gap-2 p-4 lg:col-span-3"
         >
-          <input
-            type="text"
-            value={newSubjectName}
-            onChange={(e) => setNewSubjectName(e.target.value)}
-            placeholder="New subject (e.g. System Design, DBMS)..."
-            className="apple-input flex-1"
-          />
-          <input
-            type="color"
-            aria-label="Subject color"
-            value={newSubjectColor}
-            onChange={(e) => setNewSubjectColor(e.target.value)}
-            className="h-10 w-10 cursor-pointer rounded-xl border border-slate-200 bg-transparent p-1 dark:border-slate-700"
-          />
-          <button type="submit" className="apple-btn-primary">
-            <FiPlus className="h-4 w-4" />
-            Add Subject
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              ref={subjectInputRef}
+              type="text"
+              value={newSubjectName}
+              onChange={(e) => {
+                setNewSubjectName(e.target.value);
+                if (subjectError) setSubjectError(null);
+              }}
+              placeholder="New subject (e.g. System Design, DBMS)..."
+              aria-label="New subject name"
+              className={`apple-input w-auto min-w-[180px] flex-1 ${
+                subjectError ? 'border-rose-400 ring-2 ring-rose-500/20' : ''
+              }`}
+            />
+            <input
+              type="color"
+              aria-label="Subject color"
+              value={newSubjectColor}
+              onChange={(e) => setNewSubjectColor(e.target.value)}
+              className="h-10 w-10 shrink-0 cursor-pointer rounded-xl border border-slate-200 bg-transparent p-1 dark:border-slate-700"
+            />
+            <button type="submit" className="apple-btn-primary shrink-0">
+              <FiPlus className="h-4 w-4" />
+              Add Subject
+            </button>
+          </div>
+          {subjectError && (
+            <p role="alert" className="text-xs font-medium text-rose-500">
+              {subjectError}
+            </p>
+          )}
+          {subjectSuccess && (
+            <p role="status" className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+              {subjectSuccess}
+            </p>
+          )}
         </form>
 
         <div className="apple-card flex items-center gap-2.5 px-4 py-2.5 lg:col-span-2">
