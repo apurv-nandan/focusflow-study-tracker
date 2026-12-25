@@ -1,0 +1,18 @@
+{
+  "name": "FocusFlow — Minimalist Focus & Study Tracker",
+  "short_name": "FocusFlow",
+  "description": "Calm, offline-first Pomodoro timer, syllabus tracker, study planner, notes, and focus analytics.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8F9FB",
+  "theme_color": "#3B82F6",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/focusflow-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
