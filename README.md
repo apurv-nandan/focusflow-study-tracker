@@ -89,12 +89,17 @@ npm install
 
 Copy `.env.example` if you want to customize ports, SQLite DB location, or CORS origins:
 
-| Variable        | Default                                       | Description                                      |
-| --------------- | --------------------------------------------- | ------------------------------------------------ |
-| `PORT`          | `4000`                                        | Express server port                              |
-| `DB_PATH`       | `./data/focusflow.db`                         | SQLite database file path (`:memory:` for tests) |
-| `CLIENT_ORIGIN` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed CORS origins             |
-| `VITE_API_URL`  | `/api`                                        | Frontend API base URL                            |
+| Variable                | Default                                       | Description                                              |
+| ----------------------- | --------------------------------------------- | -------------------------------------------------------- |
+| `PORT`                  | `4000`                                        | Express server port                                      |
+| `DB_PATH`               | `./data/focusflow.db`                         | SQLite database file path (`:memory:` for tests)         |
+| `CLIENT_ORIGIN`         | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed CORS origins                     |
+| `SESSION_SECRET`        | Auto-generated CSPRNG key                     | HMAC-SHA256 signing secret (`>= 32` chars in production) |
+| `ADMIN_LOGIN_ID`        | `admin`                                       | Default administrator Login ID                           |
+| `ADMIN_PASSWORD`        | Auto-generated 1-time secret                  | Strong admin password (auto-logged on 1st boot if unset) |
+| `GOOGLE_CLIENT_ID`      | `""`                                          | Google OAuth 2.0 Client ID verified on `/auth/google`    |
+| `VITE_GOOGLE_CLIENT_ID` | `""`                                          | Public Google Client ID for Google Identity Services UI  |
+| `VITE_API_URL`          | `/api`                                        | Frontend API base URL                                    |
 
 ---
 

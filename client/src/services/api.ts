@@ -1,4 +1,6 @@
 import {
+  AuthConfig,
+  AuthUser,
   ExportPayload,
   PomodoroSession,
   StudyGoals,
@@ -9,7 +11,7 @@ import {
 } from '@/types';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
-const REQUEST_TIMEOUT_MS = 2500;
+const REQUEST_TIMEOUT_MS = 3500;
 
 interface ApiEnvelope<T> {
   success: boolean;
@@ -17,31 +19,97 @@ interface ApiEnvelope<T> {
   error: { message: string; statusCode: number } | null;
 }
 
-async function safeRequest<T>(path: string, init?: RequestInit): Promise<T | null> {
+export interface ApiResult<T> {
+  ok: boolean;
+  status: number;
+  data: T | null;
+  errorMessage: string | null;
+}
+
+async function rawRequest<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
     const res = await fetch(`${API_BASE}${path}`, {
-      headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        ...(init?.headers ?? {}),
+      },
       signal: controller.signal,
       ...init,
     });
-    if (!res.ok) return null;
-    const json = (await res.json()) as ApiEnvelope<T>;
-    return json.success ? json.data : null;
+    let json: ApiEnvelope<T> | null = null;
+    try {
+      json = (await res.json()) as ApiEnvelope<T>;
+    } catch {
+      json = null;
+    }
+
+    if (!res.ok || !json?.success) {
+      return {
+        ok: false,
+        status: res.status,
+        data: null,
+        errorMessage: json?.error?.message ?? `Request failed (${res.status})`,
+      };
+    }
+
+    return {
+      ok: true,
+      status: res.status,
+      data: json.data,
+      errorMessage: null,
+    };
   } catch {
-    // Offline-first fallback: network/API failures fall back to IndexedDB seamlessly
-    return null;
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      errorMessage: 'Unable to reach FocusFlow server',
+    };
   } finally {
     window.clearTimeout(timeoutId);
   }
+}
+
+async function safeRequest<T>(path: string, init?: RequestInit): Promise<T | null> {
+  const res = await rawRequest<T>(path, init);
+  return res.ok ? res.data : null;
 }
 
 export const apiService = {
   checkHealth: () =>
     safeRequest<{ status: string; storage?: string; uptimeSeconds: number }>('/health'),
 
+  // Auth
+  getAuthConfig: () => rawRequest<AuthConfig>('/auth/config'),
+  getMe: () => rawRequest<AuthUser>('/auth/me'),
+  login: (identifier: string, password: string) =>
+    rawRequest<AuthUser>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password }),
+    }),
+  register: (payload: { name: string; loginId: string; email?: string; password: string }) =>
+    rawRequest<AuthUser>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  loginWithGoogle: (credential: string) =>
+    rawRequest<AuthUser>('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    }),
+  logout: () =>
+    rawRequest<{ loggedOut: boolean }>('/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  fetchAdminUsers: () => rawRequest<AuthUser[]>('/auth/admin/users'),
+
+  // Study Data
   fetchSettings: () => safeRequest<UserSettings>('/settings'),
   syncSettings: (settings: UserSettings) =>
     safeRequest<UserSettings>('/settings', {

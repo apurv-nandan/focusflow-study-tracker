@@ -1,0 +1,349 @@
+import { motion } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  FiAlertCircle,
+  FiClock,
+  FiEye,
+  FiEyeOff,
+  FiLock,
+  FiMail,
+  FiShield,
+  FiUser,
+} from 'react-icons/fi';
+import { FcGoogle } from 'react-icons/fc';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (options: {
+            client_id: string;
+            callback: (response: { credential?: string }) => void;
+          }) => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: { theme?: string; size?: string; width?: number; text?: string }
+          ) => void;
+        };
+      };
+    };
+  }
+}
+
+const LoginPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { user, authConfig, isAuthLoading, login, register, loginWithGoogle } = useAuth();
+
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [identifier, setIdentifier] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [googleNotice, setGoogleNotice] = useState<string | null>(null);
+  const googleBtnRef = useRef<HTMLDivElement>(null);
+
+  const googleClientId = authConfig.googleClientId;
+
+  useEffect(() => {
+    if (!googleClientId || !googleBtnRef.current) return;
+
+    const initGoogleButton = () => {
+      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
+      googleBtnRef.current.innerHTML = '';
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async (response) => {
+          if (!response.credential) {
+            setError('Google sign-in did not return a valid credential.');
+            return;
+          }
+          setSubmitting(true);
+          setError(null);
+          const result = await loginWithGoogle(response.credential);
+          setSubmitting(false);
+          if (result.ok) {
+            navigate('/', { replace: true });
+          } else {
+            setError(result.errorMessage ?? 'Google authentication failed');
+          }
+        },
+      });
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'outline',
+        size: 'large',
+        width: 340,
+        text: 'continue_with',
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      initGoogleButton();
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = initGoogleButton;
+    document.head.appendChild(script);
+  }, [googleClientId, loginWithGoogle, navigate]);
+
+  if (!isAuthLoading && user) {
+    return <Navigate to="/" replace />;
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setGoogleNotice(null);
+
+    if (mode === 'login') {
+      if (!identifier.trim() || !password) {
+        setError('Please enter your Login ID / email and password.');
+        return;
+      }
+      setSubmitting(true);
+      const res = await login(identifier.trim(), password);
+      setSubmitting(false);
+      if (res.ok) {
+        navigate('/', { replace: true });
+      } else {
+        setError(res.errorMessage ?? 'Invalid credentials');
+      }
+    } else {
+      if (!name.trim() || !identifier.trim() || !password) {
+        setError('Please fill in your name, Login ID, and password.');
+        return;
+      }
+      setSubmitting(true);
+      const res = await register({
+        name: name.trim(),
+        loginId: identifier.trim(),
+        email: email.trim() || undefined,
+        password,
+      });
+      setSubmitting(false);
+      if (res.ok) {
+        navigate('/', { replace: true });
+      } else {
+        setError(res.errorMessage ?? 'Registration failed');
+      }
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#F8F9FB] px-4 py-10 dark:bg-[#0B0D12]">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="w-full max-w-md"
+      >
+        {/* Brand Header */}
+        <div className="mb-8 flex flex-col items-center text-center">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-white shadow-soft">
+            <FiClock className="h-6 w-6" />
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+            FocusFlow
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Minimalist Focus &amp; Study Tracker
+          </p>
+        </div>
+
+        <div className="apple-card p-6 sm:p-8">
+          {/* Mode Tabs */}
+          <div className="mb-6 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800/80">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError(null);
+              }}
+              className={`rounded-xl py-2 text-xs font-semibold transition sm:text-sm ${
+                mode === 'login'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setError(null);
+              }}
+              className={`rounded-xl py-2 text-xs font-semibold transition sm:text-sm ${
+                mode === 'register'
+                  ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+              }`}
+            >
+              Create Account
+            </button>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-600 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-400"
+            >
+              <FiAlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {mode === 'register' && (
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Full Name
+                </label>
+                <div className="relative">
+                  <FiUser className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Alex Johnson"
+                    autoComplete="name"
+                    className="apple-input pl-10"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                {mode === 'login' ? 'Login ID or Email' : 'Login ID'}
+              </label>
+              <div className="relative">
+                <FiUser className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder={
+                    mode === 'login'
+                      ? `e.g. ${authConfig.adminLoginId} or you@example.com`
+                      : 'e.g. alex_study'
+                  }
+                  autoComplete="username"
+                  className="apple-input pl-10"
+                />
+              </div>
+            </div>
+
+            {mode === 'register' && (
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Email (optional)
+                </label>
+                <div className="relative">
+                  <FiMail className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    className="apple-input pl-10"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Password
+              </label>
+              <div className="relative">
+                <FiLock className="pointer-events-none absolute top-3 left-3.5 h-4 w-4 text-slate-400" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={
+                    mode === 'register' ? 'Min 8 chars (letter + number)' : 'Enter your password'
+                  }
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  className="apple-input pr-10 pl-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute top-2.5 right-3 rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  {showPassword ? <FiEyeOff className="h-4 w-4" /> : <FiEye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" disabled={submitting} className="apple-btn-primary w-full py-3">
+              {submitting ? 'Authenticating...' : mode === 'login' ? 'Sign In' : 'Create Account'}
+            </button>
+          </form>
+
+          {/* Divider */}
+          <div className="my-5 flex items-center gap-3">
+            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+            <span className="text-[11px] font-medium text-slate-400 uppercase">or</span>
+            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+          </div>
+
+          {/* Google Authentication */}
+          {googleClientId ? (
+            <div ref={googleBtnRef} className="flex justify-center" />
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                setGoogleNotice(
+                  'Configure GOOGLE_CLIENT_ID and VITE_GOOGLE_CLIENT_ID in .env to enable verified Google OAuth Sign-In.'
+                )
+              }
+              className="apple-btn-secondary w-full py-2.5"
+            >
+              <FcGoogle className="h-5 w-5" />
+              Continue with Google
+            </button>
+          )}
+
+          {googleNotice && (
+            <p
+              role="status"
+              className="mt-3 rounded-xl bg-slate-100 px-3 py-2 text-center text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+            >
+              {googleNotice}
+            </p>
+          )}
+
+          {/* Admin Login ID Info (never displays password) */}
+          <div className="mt-5 flex items-start gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+            <FiShield className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            <p>
+              Admin Login ID:{' '}
+              <code className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[11px] text-slate-800 dark:bg-slate-700 dark:text-slate-100">
+                {authConfig.adminLoginId}
+              </code>{' '}
+              (set <code className="font-mono text-[11px]">ADMIN_PASSWORD</code> in{' '}
+              <code className="font-mono text-[11px]">.env</code> or check the server startup log).
+            </p>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+export default LoginPage;

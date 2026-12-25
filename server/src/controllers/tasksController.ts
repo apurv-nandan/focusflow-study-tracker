@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Request, Response, NextFunction } from 'express';
+import { NextFunction, Response } from 'express';
+import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { StorageAdapter } from '../services/storageService.js';
 import { StudyTask, TaskPriority, TaskStatus } from '../types/index.js';
@@ -64,16 +65,20 @@ const sanitizeTaskUpdates = (body: unknown): Partial<StudyTask> => {
 };
 
 export const createTasksController = (storage: StorageAdapter) => ({
-  getTasks: async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  getTasks: async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const tasks = await storage.getTasks();
+      const tasks = await storage.getTasks(req.user!.id);
       sendSuccess(res, tasks);
     } catch (error) {
       next(error);
     }
   },
 
-  createTask: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  createTask: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const sanitized = sanitizeTaskUpdates(req.body);
       if (!sanitized.title) {
@@ -94,18 +99,22 @@ export const createTasksController = (storage: StorageAdapter) => ({
         createdAt: typeof body.createdAt === 'string' ? body.createdAt : now,
         updatedAt: now,
       };
-      const created = await storage.createTask(task);
+      const created = await storage.createTask(req.user!.id, task);
       sendSuccess(res, created, 201);
     } catch (error) {
       next(error);
     }
   },
 
-  updateTask: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  updateTask: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const id = String(req.params.id).trim();
       const updates = sanitizeTaskUpdates(req.body);
-      const updated = await storage.updateTask(id, updates);
+      const updated = await storage.updateTask(req.user!.id, id, updates);
       if (!updated) {
         next(new AppError(`Task ${id} not found`, 404));
         return;
@@ -116,10 +125,14 @@ export const createTasksController = (storage: StorageAdapter) => ({
     }
   },
 
-  deleteTask: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  deleteTask: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const id = String(req.params.id).trim();
-      const deleted = await storage.deleteTask(id);
+      const deleted = await storage.deleteTask(req.user!.id, id);
       if (!deleted) {
         next(new AppError(`Task ${id} not found`, 404));
         return;

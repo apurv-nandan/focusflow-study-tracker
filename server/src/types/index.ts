@@ -1,10 +1,29 @@
 export type ThemeMode = 'light' | 'dark' | 'system';
+export type UserRole = 'user' | 'admin';
+export type AuthProvider = 'local' | 'google';
 
 export interface UserRecord {
   id: string;
+  loginId: string;
   email: string | null;
   name: string;
+  role: UserRole;
+  authProvider: AuthProvider;
+  passwordHash: string | null;
+  googleSub: string | null;
   createdAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface PublicUser {
+  id: string;
+  loginId: string;
+  email: string | null;
+  name: string;
+  role: UserRole;
+  authProvider: AuthProvider;
+  createdAt: string;
+  lastLoginAt: string | null;
 }
 
 export interface UserSettings {

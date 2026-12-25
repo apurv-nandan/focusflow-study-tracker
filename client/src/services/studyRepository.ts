@@ -36,7 +36,7 @@ const mergeById = <T extends { id: string }>(localItems: T[], remoteItems: T[] |
  * Frontend (Context) -> studyRepository -> Express API Service (primary) + IndexedDB (offline cache/fallback).
  */
 export const studyRepository = {
-  async loadSnapshot(): Promise<StudySnapshot> {
+  async loadSnapshot(isAuthenticated = true): Promise<StudySnapshot> {
     await dbService.ensureSeeded();
     const [dbSessions, dbSubjects, dbTasks, dbNotes, dbGoals] = await Promise.all([
       dbService.getAll<PomodoroSession>(STORES.SESSIONS),
@@ -55,7 +55,7 @@ export const studyRepository = {
     let notes = dbNotes;
     const goals = dbGoals ?? DEFAULT_GOALS;
 
-    if (backendOnline) {
+    if (backendOnline && isAuthenticated) {
       const [remoteSessions, remoteSubjects, remoteTasks, remoteNotes] = await Promise.all([
         apiService.fetchSessions(),
         apiService.fetchSubjects(),

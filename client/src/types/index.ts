@@ -1,4 +1,23 @@
 export type ThemeMode = 'light' | 'dark' | 'system';
+export type UserRole = 'user' | 'admin';
+export type AuthProvider = 'local' | 'google';
+
+export interface AuthUser {
+  id: string;
+  loginId: string;
+  email: string | null;
+  name: string;
+  role: UserRole;
+  authProvider: AuthProvider;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface AuthConfig {
+  googleEnabled: boolean;
+  googleClientId: string | null;
+  adminLoginId: string;
+}
 
 export type TimerMode = 'pomodoro' | 'shortBreak' | 'longBreak';
 

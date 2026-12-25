@@ -1,4 +1,5 @@
-import { Request, Response, NextFunction } from 'express';
+import { NextFunction, Response } from 'express';
+import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { StorageAdapter } from '../services/storageService.js';
 import { ThemeMode, UserSettings } from '../types/index.js';
@@ -79,18 +80,26 @@ const sanitizeSettingsPayload = (body: unknown): Partial<UserSettings> => {
 };
 
 export const createSettingsController = (storage: StorageAdapter) => ({
-  getSettings: async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  getSettings: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
-      const settings = await storage.getSettings();
+      const settings = await storage.getSettings(req.user!.id);
       sendSuccess(res, settings);
     } catch (error) {
       next(error);
     }
   },
-  saveSettings: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  saveSettings: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const updates = sanitizeSettingsPayload(req.body);
-      const updated = await storage.saveSettings(updates);
+      const updated = await storage.saveSettings(req.user!.id, updates);
       sendSuccess(res, updated);
     } catch (error) {
       next(error);

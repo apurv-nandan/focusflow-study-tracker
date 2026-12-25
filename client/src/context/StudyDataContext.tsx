@@ -1,5 +1,6 @@
 import confetti from 'canvas-confetti';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useAuth } from '@/context/AuthContext';
 import { DEFAULT_GOALS } from '@/services/db';
 import { studyRepository } from '@/services/studyRepository';
 import {
@@ -52,6 +53,7 @@ const triggerGoalCelebration = () => {
 };
 
 export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user, isAuthLoading } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [backendOnline, setBackendOnline] = useState(false);
   const [sessions, setSessions] = useState<PomodoroSession[]>([]);
@@ -63,7 +65,7 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const loadAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const snapshot = await studyRepository.loadSnapshot();
+      const snapshot = await studyRepository.loadSnapshot(Boolean(user));
       setSessions(snapshot.sessions);
       setSubjects(snapshot.subjects);
       setTasks(snapshot.tasks);
@@ -73,11 +75,12 @@ export const StudyDataProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
+    if (isAuthLoading) return;
     void loadAll();
-  }, [loadAll]);
+  }, [isAuthLoading, loadAll, user?.id]);
 
   const addSession = useCallback(
     async (session: PomodoroSession) => {

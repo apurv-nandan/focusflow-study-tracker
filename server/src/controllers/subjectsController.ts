@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Request, Response, NextFunction } from 'express';
+import { NextFunction, Response } from 'express';
+import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { StorageAdapter } from '../services/storageService.js';
 import { Subject, Topic } from '../types/index.js';
@@ -79,16 +80,24 @@ const sanitizeSubjectUpdates = (body: unknown): Partial<Subject> => {
 };
 
 export const createSubjectsController = (storage: StorageAdapter) => ({
-  getSubjects: async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  getSubjects: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
-      const subjects = await storage.getSubjects();
+      const subjects = await storage.getSubjects(req.user!.id);
       sendSuccess(res, subjects);
     } catch (error) {
       next(error);
     }
   },
 
-  createSubject: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  createSubject: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const sanitized = sanitizeSubjectUpdates(req.body);
       if (!sanitized.name) {
@@ -96,7 +105,7 @@ export const createSubjectsController = (storage: StorageAdapter) => ({
       }
 
       const body = req.body as Partial<Subject>;
-      const existing = await storage.getSubjects();
+      const existing = await storage.getSubjects(req.user!.id);
       const now = new Date().toISOString();
       const subject: Subject = {
         id: typeof body.id === 'string' && body.id.trim() ? body.id.trim() : randomUUID(),
@@ -108,18 +117,22 @@ export const createSubjectsController = (storage: StorageAdapter) => ({
         updatedAt: now,
       };
 
-      const created = await storage.createSubject(subject);
+      const created = await storage.createSubject(req.user!.id, subject);
       sendSuccess(res, created, 201);
     } catch (error) {
       next(error);
     }
   },
 
-  updateSubject: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  updateSubject: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const id = String(req.params.id).trim();
       const updates = sanitizeSubjectUpdates(req.body);
-      const updated = await storage.updateSubject(id, updates);
+      const updated = await storage.updateSubject(req.user!.id, id, updates);
       if (!updated) {
         next(new AppError(`Subject ${id} not found`, 404));
         return;
@@ -130,10 +143,14 @@ export const createSubjectsController = (storage: StorageAdapter) => ({
     }
   },
 
-  deleteSubject: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  deleteSubject: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const id = String(req.params.id).trim();
-      const deleted = await storage.deleteSubject(id);
+      const deleted = await storage.deleteSubject(req.user!.id, id);
       if (!deleted) {
         next(new AppError(`Subject ${id} not found`, 404));
         return;

@@ -17,9 +17,15 @@ export const initializeSqliteDatabase = (dbPath?: string): Database.Database => 
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
+      login_id TEXT UNIQUE,
       email TEXT UNIQUE,
       name TEXT NOT NULL,
-      created_at TEXT NOT NULL
+      role TEXT NOT NULL DEFAULT 'user',
+      auth_provider TEXT NOT NULL DEFAULT 'local',
+      password_hash TEXT,
+      google_sub TEXT UNIQUE,
+      created_at TEXT NOT NULL,
+      last_login_at TEXT
     );
 
     CREATE TABLE IF NOT EXISTS sessions (
@@ -40,6 +46,7 @@ export const initializeSqliteDatabase = (dbPath?: string): Database.Database => 
     );
 
     CREATE INDEX IF NOT EXISTS idx_sessions_date ON sessions(date);
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 
     CREATE TABLE IF NOT EXISTS subjects (
       id TEXT PRIMARY KEY,
@@ -52,6 +59,8 @@ export const initializeSqliteDatabase = (dbPath?: string): Database.Database => 
       updated_at TEXT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    CREATE INDEX IF NOT EXISTS idx_subjects_user ON subjects(user_id);
 
     CREATE TABLE IF NOT EXISTS tasks (
       id TEXT PRIMARY KEY,
@@ -68,6 +77,7 @@ export const initializeSqliteDatabase = (dbPath?: string): Database.Database => 
     );
 
     CREATE INDEX IF NOT EXISTS idx_tasks_date ON tasks(date);
+    CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id);
 
     CREATE TABLE IF NOT EXISTS notes (
       id TEXT PRIMARY KEY,
@@ -79,6 +89,8 @@ export const initializeSqliteDatabase = (dbPath?: string): Database.Database => 
       updated_at TEXT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    CREATE INDEX IF NOT EXISTS idx_notes_user ON notes(user_id);
 
     CREATE TABLE IF NOT EXISTS settings (
       id TEXT PRIMARY KEY,
@@ -100,13 +112,29 @@ export const initializeSqliteDatabase = (dbPath?: string): Database.Database => 
     );
   `);
 
-  const now = new Date().toISOString();
-  db.prepare(`INSERT OR IGNORE INTO users (id, email, name, created_at) VALUES (?, ?, ?, ?)`).run(
-    'local-user',
-    null,
-    'FocusFlow Local User',
-    now
-  );
+  // Safe migration for pre-auth focusflow.db databases
+  const columns = db.prepare(`PRAGMA table_info(users)`).all() as Array<{ name: string }>;
+  const existingCols = new Set(columns.map((c) => c.name));
+  if (!existingCols.has('login_id')) {
+    db.exec(`ALTER TABLE users ADD COLUMN login_id TEXT`);
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_login_id ON users(login_id)`);
+  }
+  if (!existingCols.has('role')) {
+    db.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'`);
+  }
+  if (!existingCols.has('auth_provider')) {
+    db.exec(`ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'local'`);
+  }
+  if (!existingCols.has('password_hash')) {
+    db.exec(`ALTER TABLE users ADD COLUMN password_hash TEXT`);
+  }
+  if (!existingCols.has('google_sub')) {
+    db.exec(`ALTER TABLE users ADD COLUMN google_sub TEXT`);
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)`);
+  }
+  if (!existingCols.has('last_login_at')) {
+    db.exec(`ALTER TABLE users ADD COLUMN last_login_at TEXT`);
+  }
 
   return db;
 };

@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import { AuthControllerOptions } from './controllers/authController.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createApiRouter } from './routes/index.js';
 import { StorageAdapter, storageService } from './services/storageService.js';
@@ -17,11 +18,18 @@ const parseAllowedOrigins = (): string[] => {
     .filter(Boolean);
 };
 
-export const createApp = (storage: StorageAdapter = storageService): express.Application => {
+export const createApp = (
+  storage: StorageAdapter = storageService,
+  authOptions?: AuthControllerOptions
+): express.Application => {
   const app = express();
   const allowedOrigins = parseAllowedOrigins();
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    })
+  );
   app.use(
     cors({
       origin: (origin, callback) => {
@@ -32,7 +40,7 @@ export const createApp = (storage: StorageAdapter = storageService): express.App
         callback(new Error(`Origin ${origin} not allowed by CORS policy`));
       },
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
       credentials: true,
     })
   );
@@ -41,7 +49,7 @@ export const createApp = (storage: StorageAdapter = storageService): express.App
     app.use(morgan('dev'));
   }
 
-  app.use('/', createApiRouter(storage));
+  app.use('/', createApiRouter(storage, authOptions));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

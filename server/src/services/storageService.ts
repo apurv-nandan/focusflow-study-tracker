@@ -1,53 +1,82 @@
+import crypto from 'node:crypto';
 import Database from 'better-sqlite3';
 import {
   PomodoroSession,
+  PublicUser,
   StudyGoals,
   StudyNote,
   StudyTask,
   Subject,
   Topic,
+  UserRecord,
   UserSettings,
 } from '../types/index.js';
+import { hashPassword } from '../utils/cryptoAuth.js';
 import { initializeSqliteDatabase } from './database.js';
 
 export interface StorageAdapter {
-  getSettings(): Promise<UserSettings>;
-  saveSettings(settings: Partial<UserSettings>): Promise<UserSettings>;
-  getSessions(): Promise<PomodoroSession[]>;
-  getSessionById(id: string): Promise<PomodoroSession | undefined>;
-  createSession(session: PomodoroSession): Promise<PomodoroSession>;
+  // Users & Auth
+  getUserById(id: string): Promise<UserRecord | undefined>;
+  getUserByIdentifier(identifier: string): Promise<UserRecord | undefined>;
+  getUserByGoogleSub(googleSub: string): Promise<UserRecord | undefined>;
+  listPublicUsers(): Promise<PublicUser[]>;
+  createUser(user: UserRecord): Promise<UserRecord>;
+  updateUserLogin(id: string, updates: Partial<UserRecord>): Promise<void>;
+
+  // Study Data (scoped strictly by userId)
+  getSettings(userId: string): Promise<UserSettings>;
+  saveSettings(userId: string, settings: Partial<UserSettings>): Promise<UserSettings>;
+  getSessions(userId: string): Promise<PomodoroSession[]>;
+  getSessionById(userId: string, id: string): Promise<PomodoroSession | undefined>;
+  createSession(userId: string, session: PomodoroSession): Promise<PomodoroSession>;
   updateSession(
+    userId: string,
     id: string,
     updates: Partial<PomodoroSession>
   ): Promise<PomodoroSession | undefined>;
-  deleteSession(id: string): Promise<boolean>;
-  getSubjects(): Promise<Subject[]>;
-  getSubjectById(id: string): Promise<Subject | undefined>;
-  createSubject(subject: Subject): Promise<Subject>;
-  updateSubject(id: string, updates: Partial<Subject>): Promise<Subject | undefined>;
-  deleteSubject(id: string): Promise<boolean>;
-  getTasks(): Promise<StudyTask[]>;
-  getTaskById(id: string): Promise<StudyTask | undefined>;
-  createTask(task: StudyTask): Promise<StudyTask>;
-  updateTask(id: string, updates: Partial<StudyTask>): Promise<StudyTask | undefined>;
-  deleteTask(id: string): Promise<boolean>;
-  getNotes(): Promise<StudyNote[]>;
-  getNoteById(id: string): Promise<StudyNote | undefined>;
-  createNote(note: StudyNote): Promise<StudyNote>;
-  updateNote(id: string, updates: Partial<StudyNote>): Promise<StudyNote | undefined>;
-  deleteNote(id: string): Promise<boolean>;
-  getGoals(): Promise<StudyGoals>;
-  saveGoals(goals: Partial<StudyGoals>): Promise<StudyGoals>;
-  reorderSubjects(subjects: Subject[]): Promise<Subject[]>;
-  importAll(payload: {
-    settings?: Partial<UserSettings>;
-    sessions?: PomodoroSession[];
-    subjects?: Subject[];
-    tasks?: StudyTask[];
-    notes?: StudyNote[];
-    goals?: Partial<StudyGoals>;
-  }): Promise<void>;
-  clearAll(): Promise<void>;
+  deleteSession(userId: string, id: string): Promise<boolean>;
+  getSubjects(userId: string): Promise<Subject[]>;
+  getSubjectById(userId: string, id: string): Promise<Subject | undefined>;
+  createSubject(userId: string, subject: Subject): Promise<Subject>;
+  updateSubject(
+    userId: string,
+    id: string,
+    updates: Partial<Subject>
+  ): Promise<Subject | undefined>;
+  deleteSubject(userId: string, id: string): Promise<boolean>;
+  getTasks(userId: string): Promise<StudyTask[]>;
+  getTaskById(userId: string, id: string): Promise<StudyTask | undefined>;
+  createTask(userId: string, task: StudyTask): Promise<StudyTask>;
+  updateTask(
+    userId: string,
+    id: string,
+    updates: Partial<StudyTask>
+  ): Promise<StudyTask | undefined>;
+  deleteTask(userId: string, id: string): Promise<boolean>;
+  getNotes(userId: string): Promise<StudyNote[]>;
+  getNoteById(userId: string, id: string): Promise<StudyNote | undefined>;
+  createNote(userId: string, note: StudyNote): Promise<StudyNote>;
+  updateNote(
+    userId: string,
+    id: string,
+    updates: Partial<StudyNote>
+  ): Promise<StudyNote | undefined>;
+  deleteNote(userId: string, id: string): Promise<boolean>;
+  getGoals(userId: string): Promise<StudyGoals>;
+  saveGoals(userId: string, goals: Partial<StudyGoals>): Promise<StudyGoals>;
+  reorderSubjects(userId: string, subjects: Subject[]): Promise<Subject[]>;
+  importAll(
+    userId: string,
+    payload: {
+      settings?: Partial<UserSettings>;
+      sessions?: PomodoroSession[];
+      subjects?: Subject[];
+      tasks?: StudyTask[];
+      notes?: StudyNote[];
+      goals?: Partial<StudyGoals>;
+    }
+  ): Promise<void>;
+  clearAll(userId: string): Promise<void>;
   close(): void;
 }
 
@@ -77,125 +106,171 @@ const DEFAULT_GOALS: StudyGoals = {
   updatedAt: new Date().toISOString(),
 };
 
-const SEED_SUBJECTS: Subject[] = [
-  {
-    id: 'sub-dsa',
-    name: 'DSA',
-    color: '#3B82F6',
-    order: 0,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    topics: [
-      {
-        id: 'top-arrays',
-        title: 'Arrays',
-        completed: true,
-        order: 0,
-        subtopics: [
-          { id: 'st-1', title: 'Two Pointers & Sliding Window', completed: true, order: 0 },
-          { id: 'st-2', title: 'Prefix Sums & Kadane Algorithm', completed: true, order: 1 },
-        ],
-      },
-      {
-        id: 'top-sorting',
-        title: 'Sorting',
-        completed: false,
-        order: 1,
-        subtopics: [
-          { id: 'st-3', title: 'Merge Sort & Quick Sort', completed: true, order: 0 },
-          { id: 'st-4', title: 'Counting & Radix Sort', completed: false, order: 1 },
-        ],
-      },
-      {
-        id: 'top-graphs',
-        title: 'Graphs',
-        completed: false,
-        order: 2,
-        subtopics: [
-          { id: 'st-5', title: 'BFS & DFS Traversals', completed: true, order: 0 },
-          { id: 'st-6', title: 'Dijkstra & Topological Sort', completed: false, order: 1 },
-        ],
-      },
-      {
-        id: 'top-dp',
-        title: 'Dynamic Programming',
-        completed: false,
-        order: 3,
-        subtopics: [
-          { id: 'st-7', title: '1D & 2D Memoization', completed: false, order: 0 },
-          { id: 'st-8', title: 'Knapsack & LCS Patterns', completed: false, order: 1 },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'sub-os',
-    name: 'Operating Systems',
-    color: '#10B981',
-    order: 1,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    topics: [
-      {
-        id: 'top-cpu',
-        title: 'CPU Scheduling',
-        completed: true,
-        order: 0,
-        subtopics: [{ id: 'st-9', title: 'FCFS, SJF & Round Robin', completed: true, order: 0 }],
-      },
-      {
-        id: 'top-deadlock',
-        title: 'Deadlock',
-        completed: false,
-        order: 1,
-        subtopics: [
-          { id: 'st-10', title: "Banker's Algorithm & Prevention", completed: false, order: 0 },
-        ],
-      },
-      {
-        id: 'top-memory',
-        title: 'Memory Management',
-        completed: false,
-        order: 2,
-        subtopics: [
-          {
-            id: 'st-11',
-            title: 'Paging, Segmentation & Virtual Memory',
-            completed: false,
-            order: 0,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'sub-net',
-    name: 'Networking',
-    color: '#8B5CF6',
-    order: 2,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    topics: [
-      {
-        id: 'top-transport',
-        title: 'Transport Layer',
-        completed: false,
-        order: 0,
-        subtopics: [
-          { id: 'st-12', title: 'TCP Handshake & Congestion Control', completed: true, order: 0 },
-          { id: 'st-13', title: 'UDP vs TCP Reliability', completed: false, order: 1 },
-        ],
-      },
-      {
-        id: 'top-app',
-        title: 'Application Layer',
-        completed: false,
-        order: 1,
-        subtopics: [{ id: 'st-14', title: 'HTTP/3, DNS & TLS', completed: false, order: 0 }],
-      },
-    ],
-  },
-];
+const buildSeedSubjects = (userId: string): Subject[] => {
+  const now = new Date().toISOString();
+  const prefix = `${userId}-`;
+  return [
+    {
+      id: `${prefix}sub-dsa`,
+      name: 'DSA',
+      color: '#3B82F6',
+      order: 0,
+      createdAt: now,
+      updatedAt: now,
+      topics: [
+        {
+          id: `${prefix}top-arrays`,
+          title: 'Arrays',
+          completed: true,
+          order: 0,
+          subtopics: [
+            {
+              id: `${prefix}st-1`,
+              title: 'Two Pointers & Sliding Window',
+              completed: true,
+              order: 0,
+            },
+            {
+              id: `${prefix}st-2`,
+              title: 'Prefix Sums & Kadane Algorithm',
+              completed: true,
+              order: 1,
+            },
+          ],
+        },
+        {
+          id: `${prefix}top-sorting`,
+          title: 'Sorting',
+          completed: false,
+          order: 1,
+          subtopics: [
+            { id: `${prefix}st-3`, title: 'Merge Sort & Quick Sort', completed: true, order: 0 },
+            { id: `${prefix}st-4`, title: 'Counting & Radix Sort', completed: false, order: 1 },
+          ],
+        },
+        {
+          id: `${prefix}top-graphs`,
+          title: 'Graphs',
+          completed: false,
+          order: 2,
+          subtopics: [
+            { id: `${prefix}st-5`, title: 'BFS & DFS Traversals', completed: true, order: 0 },
+            {
+              id: `${prefix}st-6`,
+              title: 'Dijkstra & Topological Sort',
+              completed: false,
+              order: 1,
+            },
+          ],
+        },
+        {
+          id: `${prefix}top-dp`,
+          title: 'Dynamic Programming',
+          completed: false,
+          order: 3,
+          subtopics: [
+            { id: `${prefix}st-7`, title: '1D & 2D Memoization', completed: false, order: 0 },
+            { id: `${prefix}st-8`, title: 'Knapsack & LCS Patterns', completed: false, order: 1 },
+          ],
+        },
+      ],
+    },
+    {
+      id: `${prefix}sub-os`,
+      name: 'Operating Systems',
+      color: '#10B981',
+      order: 1,
+      createdAt: now,
+      updatedAt: now,
+      topics: [
+        {
+          id: `${prefix}top-cpu`,
+          title: 'CPU Scheduling',
+          completed: true,
+          order: 0,
+          subtopics: [
+            { id: `${prefix}st-9`, title: 'FCFS, SJF & Round Robin', completed: true, order: 0 },
+          ],
+        },
+        {
+          id: `${prefix}top-deadlock`,
+          title: 'Deadlock',
+          completed: false,
+          order: 1,
+          subtopics: [
+            {
+              id: `${prefix}st-10`,
+              title: "Banker's Algorithm & Prevention",
+              completed: false,
+              order: 0,
+            },
+          ],
+        },
+        {
+          id: `${prefix}top-memory`,
+          title: 'Memory Management',
+          completed: false,
+          order: 2,
+          subtopics: [
+            {
+              id: `${prefix}st-11`,
+              title: 'Paging, Segmentation & Virtual Memory',
+              completed: false,
+              order: 0,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: `${prefix}sub-net`,
+      name: 'Networking',
+      color: '#8B5CF6',
+      order: 2,
+      createdAt: now,
+      updatedAt: now,
+      topics: [
+        {
+          id: `${prefix}top-transport`,
+          title: 'Transport Layer',
+          completed: false,
+          order: 0,
+          subtopics: [
+            {
+              id: `${prefix}st-12`,
+              title: 'TCP Handshake & Congestion Control',
+              completed: true,
+              order: 0,
+            },
+            { id: `${prefix}st-13`, title: 'UDP vs TCP Reliability', completed: false, order: 1 },
+          ],
+        },
+        {
+          id: `${prefix}top-app`,
+          title: 'Application Layer',
+          completed: false,
+          order: 1,
+          subtopics: [
+            { id: `${prefix}st-14`, title: 'HTTP/3, DNS & TLS', completed: false, order: 0 },
+          ],
+        },
+      ],
+    },
+  ];
+};
+
+interface UserRow {
+  id: string;
+  login_id: string | null;
+  email: string | null;
+  name: string;
+  role: 'user' | 'admin';
+  auth_provider: 'local' | 'google';
+  password_hash: string | null;
+  google_sub: string | null;
+  created_at: string;
+  last_login_at: string | null;
+}
 
 interface SessionRow {
   id: string;
@@ -244,13 +319,36 @@ interface NoteRow {
 }
 
 interface GoalsRow {
-  id: 'goals';
   daily_minutes: number;
   weekly_minutes: number;
   monthly_minutes: number;
   daily_sessions_target: number;
   updated_at: string;
 }
+
+const mapUserRow = (row: UserRow): UserRecord => ({
+  id: row.id,
+  loginId: row.login_id ?? row.email ?? row.id,
+  email: row.email,
+  name: row.name,
+  role: row.role ?? 'user',
+  authProvider: row.auth_provider ?? 'local',
+  passwordHash: row.password_hash,
+  googleSub: row.google_sub,
+  createdAt: row.created_at,
+  lastLoginAt: row.last_login_at,
+});
+
+export const toPublicUser = (user: UserRecord): PublicUser => ({
+  id: user.id,
+  loginId: user.loginId,
+  email: user.email,
+  name: user.name,
+  role: user.role,
+  authProvider: user.authProvider,
+  createdAt: user.createdAt,
+  lastLoginAt: user.lastLoginAt,
+});
 
 const mapSessionRow = (row: SessionRow): PomodoroSession => ({
   id: row.id,
@@ -312,74 +410,178 @@ export class SqliteStorageService implements StorageAdapter {
 
   constructor(dbPath?: string) {
     this.db = initializeSqliteDatabase(dbPath);
-    this.seedDefaultsIfEmpty();
+    this.ensureAdminAccount();
   }
 
-  private seedDefaultsIfEmpty(): void {
-    const settingsCount = (
-      this.db.prepare(`SELECT COUNT(*) as cnt FROM settings`).get() as { cnt: number }
-    ).cnt;
-    if (settingsCount === 0) {
-      const now = new Date().toISOString();
-      this.db
-        .prepare(`INSERT INTO settings (id, user_id, payload_json, updated_at) VALUES (?, ?, ?, ?)`)
-        .run('default', 'local-user', JSON.stringify({ ...DEFAULT_SETTINGS, updatedAt: now }), now);
-    }
+  private ensureAdminAccount(): void {
+    const adminLoginId = (process.env.ADMIN_LOGIN_ID ?? 'admin').trim().toLowerCase();
+    const adminEmail = (process.env.ADMIN_EMAIL ?? 'admin@focusflow.local').trim().toLowerCase();
+    const existing = this.db
+      .prepare(`SELECT * FROM users WHERE role = 'admin' OR login_id = ?`)
+      .get(adminLoginId) as UserRow | undefined;
 
-    const goalsCount = (
-      this.db.prepare(`SELECT COUNT(*) as cnt FROM goals`).get() as { cnt: number }
-    ).cnt;
-    if (goalsCount === 0) {
-      const now = new Date().toISOString();
+    const envPassword = process.env.ADMIN_PASSWORD;
+    const now = new Date().toISOString();
+
+    if (!existing) {
+      const initialPassword =
+        envPassword && envPassword.length >= 8
+          ? envPassword
+          : `${crypto.randomBytes(9).toString('base64url')}A1`;
+      const adminId = 'admin-user';
       this.db
         .prepare(
-          `INSERT INTO goals (id, user_id, daily_minutes, weekly_minutes, monthly_minutes, daily_sessions_target, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO users (id, login_id, email, name, role, auth_provider, password_hash, google_sub, created_at, last_login_at)
+           VALUES (?, ?, ?, ?, 'admin', 'local', ?, NULL, ?, NULL)`
         )
         .run(
-          'goals',
-          'local-user',
-          DEFAULT_GOALS.dailyMinutes,
-          DEFAULT_GOALS.weeklyMinutes,
-          DEFAULT_GOALS.monthlyMinutes,
-          DEFAULT_GOALS.dailySessionsTarget,
+          adminId,
+          adminLoginId,
+          adminEmail,
+          'FocusFlow Admin',
+          hashPassword(initialPassword),
           now
         );
-    }
 
-    const subjectCount = (
-      this.db.prepare(`SELECT COUNT(*) as cnt FROM subjects`).get() as { cnt: number }
-    ).cnt;
-    if (subjectCount === 0) {
-      const stmt = this.db.prepare(
-        `INSERT INTO subjects (id, user_id, name, color, sort_order, topics_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      );
-      const tx = this.db.transaction((subjects: Subject[]) => {
-        for (const s of subjects) {
-          stmt.run(
-            s.id,
-            'local-user',
-            s.name,
-            s.color,
-            s.order,
-            JSON.stringify(s.topics),
-            s.createdAt,
-            s.updatedAt
-          );
-        }
-      });
-      tx(SEED_SUBJECTS);
+      this.seedUserDefaults(adminId);
+
+      if (process.env.NODE_ENV !== 'test' && !envPassword) {
+        console.log(
+          `[FocusFlow Admin] Provisioned admin loginId="${adminLoginId}" with generated password="${initialPassword}" (set ADMIN_PASSWORD in .env to override).`
+        );
+      }
+    } else if (envPassword && envPassword.length >= 8) {
+      this.db
+        .prepare(`UPDATE users SET password_hash = ?, role = 'admin' WHERE id = ?`)
+        .run(hashPassword(envPassword), existing.id);
     }
   }
 
-  async getSettings(): Promise<UserSettings> {
-    const row = this.db.prepare(`SELECT payload_json FROM settings WHERE id = 'default'`).get() as
-      { payload_json: string } | undefined;
+  private seedUserDefaults(userId: string): void {
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO settings (id, user_id, payload_json, updated_at) VALUES (?, ?, ?, ?)`
+      )
+      .run(
+        `settings:${userId}`,
+        userId,
+        JSON.stringify({ ...DEFAULT_SETTINGS, updatedAt: now }),
+        now
+      );
+
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO goals (id, user_id, daily_minutes, weekly_minutes, monthly_minutes, daily_sessions_target, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        `goals:${userId}`,
+        userId,
+        DEFAULT_GOALS.dailyMinutes,
+        DEFAULT_GOALS.weeklyMinutes,
+        DEFAULT_GOALS.monthlyMinutes,
+        DEFAULT_GOALS.dailySessionsTarget,
+        now
+      );
+
+    const existingSubCount = (
+      this.db.prepare(`SELECT COUNT(*) as cnt FROM subjects WHERE user_id = ?`).get(userId) as {
+        cnt: number;
+      }
+    ).cnt;
+    if (existingSubCount === 0) {
+      const stmt = this.db.prepare(
+        `INSERT OR IGNORE INTO subjects (id, user_id, name, color, sort_order, topics_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+      for (const s of buildSeedSubjects(userId)) {
+        stmt.run(
+          s.id,
+          userId,
+          s.name,
+          s.color,
+          s.order,
+          JSON.stringify(s.topics),
+          s.createdAt,
+          s.updatedAt
+        );
+      }
+    }
+  }
+
+  async getUserById(id: string): Promise<UserRecord | undefined> {
+    const row = this.db.prepare(`SELECT * FROM users WHERE id = ?`).get(id) as UserRow | undefined;
+    return row ? mapUserRow(row) : undefined;
+  }
+
+  async getUserByIdentifier(identifier: string): Promise<UserRecord | undefined> {
+    const normalized = identifier.trim().toLowerCase();
+    const row = this.db
+      .prepare(`SELECT * FROM users WHERE lower(login_id) = ? OR lower(email) = ?`)
+      .get(normalized, normalized) as UserRow | undefined;
+    return row ? mapUserRow(row) : undefined;
+  }
+
+  async getUserByGoogleSub(googleSub: string): Promise<UserRecord | undefined> {
+    const row = this.db.prepare(`SELECT * FROM users WHERE google_sub = ?`).get(googleSub) as
+      UserRow | undefined;
+    return row ? mapUserRow(row) : undefined;
+  }
+
+  async listPublicUsers(): Promise<PublicUser[]> {
+    const rows = this.db.prepare(`SELECT * FROM users ORDER BY created_at DESC`).all() as UserRow[];
+    return rows.map((r) => toPublicUser(mapUserRow(r)));
+  }
+
+  async createUser(user: UserRecord): Promise<UserRecord> {
+    this.db
+      .prepare(
+        `INSERT INTO users (id, login_id, email, name, role, auth_provider, password_hash, google_sub, created_at, last_login_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        user.id,
+        user.loginId.toLowerCase(),
+        user.email ? user.email.toLowerCase() : null,
+        user.name,
+        user.role,
+        user.authProvider,
+        user.passwordHash,
+        user.googleSub,
+        user.createdAt,
+        user.lastLoginAt
+      );
+    this.seedUserDefaults(user.id);
+    return user;
+  }
+
+  async updateUserLogin(id: string, updates: Partial<UserRecord>): Promise<void> {
+    const current = await this.getUserById(id);
+    if (!current) return;
+    this.db
+      .prepare(
+        `UPDATE users SET name = ?, google_sub = ?, auth_provider = ?, last_login_at = ? WHERE id = ?`
+      )
+      .run(
+        updates.name ?? current.name,
+        updates.googleSub ?? current.googleSub,
+        updates.authProvider ?? current.authProvider,
+        updates.lastLoginAt ?? current.lastLoginAt,
+        id
+      );
+  }
+
+  async getSettings(userId: string): Promise<UserSettings> {
+    const row = this.db
+      .prepare(`SELECT payload_json FROM settings WHERE user_id = ?`)
+      .get(userId) as { payload_json: string } | undefined;
     if (!row) return { ...DEFAULT_SETTINGS };
     return { ...DEFAULT_SETTINGS, ...(JSON.parse(row.payload_json) as Partial<UserSettings>) };
   }
 
-  async saveSettings(updates: Partial<UserSettings>): Promise<UserSettings> {
-    const current = await this.getSettings();
+  async saveSettings(userId: string, updates: Partial<UserSettings>): Promise<UserSettings> {
+    const current = await this.getSettings(userId);
     const next: UserSettings = {
       ...current,
       ...updates,
@@ -387,31 +589,32 @@ export class SqliteStorageService implements StorageAdapter {
     };
     this.db
       .prepare(
-        `INSERT INTO settings (id, user_id, payload_json, updated_at) VALUES ('default', 'local-user', ?, ?)
+        `INSERT INTO settings (id, user_id, payload_json, updated_at) VALUES (?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json, updated_at = excluded.updated_at`
       )
-      .run(JSON.stringify(next), next.updatedAt);
+      .run(`settings:${userId}`, userId, JSON.stringify(next), next.updatedAt);
     return next;
   }
 
-  async getSessions(): Promise<PomodoroSession[]> {
+  async getSessions(userId: string): Promise<PomodoroSession[]> {
     const rows = this.db
-      .prepare(`SELECT * FROM sessions ORDER BY start_time DESC`)
-      .all() as SessionRow[];
+      .prepare(`SELECT * FROM sessions WHERE user_id = ? ORDER BY start_time DESC`)
+      .all(userId) as SessionRow[];
     return rows.map(mapSessionRow);
   }
 
-  async getSessionById(id: string): Promise<PomodoroSession | undefined> {
-    const row = this.db.prepare(`SELECT * FROM sessions WHERE id = ?`).get(id) as
-      SessionRow | undefined;
+  async getSessionById(userId: string, id: string): Promise<PomodoroSession | undefined> {
+    const row = this.db
+      .prepare(`SELECT * FROM sessions WHERE id = ? AND user_id = ?`)
+      .get(id, userId) as SessionRow | undefined;
     return row ? mapSessionRow(row) : undefined;
   }
 
-  async createSession(session: PomodoroSession): Promise<PomodoroSession> {
+  async createSession(userId: string, session: PomodoroSession): Promise<PomodoroSession> {
     this.db
       .prepare(
         `INSERT INTO sessions (id, user_id, date, start_time, end_time, duration_minutes, mode, subject_id, subject_name, topic_id, topic_name, notes, created_at)
-         VALUES (?, 'local-user', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            date = excluded.date,
            start_time = excluded.start_time,
@@ -422,10 +625,12 @@ export class SqliteStorageService implements StorageAdapter {
            subject_name = excluded.subject_name,
            topic_id = excluded.topic_id,
            topic_name = excluded.topic_name,
-           notes = excluded.notes`
+           notes = excluded.notes
+         WHERE sessions.user_id = excluded.user_id`
       )
       .run(
         session.id,
+        userId,
         session.date,
         session.startTime,
         session.endTime,
@@ -442,48 +647,54 @@ export class SqliteStorageService implements StorageAdapter {
   }
 
   async updateSession(
+    userId: string,
     id: string,
     updates: Partial<PomodoroSession>
   ): Promise<PomodoroSession | undefined> {
-    const existing = await this.getSessionById(id);
+    const existing = await this.getSessionById(userId, id);
     if (!existing) return undefined;
     const merged: PomodoroSession = { ...existing, ...updates, id };
-    await this.createSession(merged);
+    await this.createSession(userId, merged);
     return merged;
   }
 
-  async deleteSession(id: string): Promise<boolean> {
-    const info = this.db.prepare(`DELETE FROM sessions WHERE id = ?`).run(id);
+  async deleteSession(userId: string, id: string): Promise<boolean> {
+    const info = this.db
+      .prepare(`DELETE FROM sessions WHERE id = ? AND user_id = ?`)
+      .run(id, userId);
     return info.changes > 0;
   }
 
-  async getSubjects(): Promise<Subject[]> {
+  async getSubjects(userId: string): Promise<Subject[]> {
     const rows = this.db
-      .prepare(`SELECT * FROM subjects ORDER BY sort_order ASC`)
-      .all() as SubjectRow[];
+      .prepare(`SELECT * FROM subjects WHERE user_id = ? ORDER BY sort_order ASC`)
+      .all(userId) as SubjectRow[];
     return rows.map(mapSubjectRow);
   }
 
-  async getSubjectById(id: string): Promise<Subject | undefined> {
-    const row = this.db.prepare(`SELECT * FROM subjects WHERE id = ?`).get(id) as
-      SubjectRow | undefined;
+  async getSubjectById(userId: string, id: string): Promise<Subject | undefined> {
+    const row = this.db
+      .prepare(`SELECT * FROM subjects WHERE id = ? AND user_id = ?`)
+      .get(id, userId) as SubjectRow | undefined;
     return row ? mapSubjectRow(row) : undefined;
   }
 
-  async createSubject(subject: Subject): Promise<Subject> {
+  async createSubject(userId: string, subject: Subject): Promise<Subject> {
     this.db
       .prepare(
         `INSERT INTO subjects (id, user_id, name, color, sort_order, topics_json, created_at, updated_at)
-         VALUES (?, 'local-user', ?, ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name,
            color = excluded.color,
            sort_order = excluded.sort_order,
            topics_json = excluded.topics_json,
-           updated_at = excluded.updated_at`
+           updated_at = excluded.updated_at
+         WHERE subjects.user_id = excluded.user_id`
       )
       .run(
         subject.id,
+        userId,
         subject.name,
         subject.color,
         subject.order,
@@ -494,8 +705,12 @@ export class SqliteStorageService implements StorageAdapter {
     return subject;
   }
 
-  async updateSubject(id: string, updates: Partial<Subject>): Promise<Subject | undefined> {
-    const existing = await this.getSubjectById(id);
+  async updateSubject(
+    userId: string,
+    id: string,
+    updates: Partial<Subject>
+  ): Promise<Subject | undefined> {
+    const existing = await this.getSubjectById(userId, id);
     if (!existing) return undefined;
     const merged: Subject = {
       ...existing,
@@ -503,30 +718,36 @@ export class SqliteStorageService implements StorageAdapter {
       id,
       updatedAt: new Date().toISOString(),
     };
-    await this.createSubject(merged);
+    await this.createSubject(userId, merged);
     return merged;
   }
 
-  async deleteSubject(id: string): Promise<boolean> {
-    const info = this.db.prepare(`DELETE FROM subjects WHERE id = ?`).run(id);
+  async deleteSubject(userId: string, id: string): Promise<boolean> {
+    const info = this.db
+      .prepare(`DELETE FROM subjects WHERE id = ? AND user_id = ?`)
+      .run(id, userId);
     return info.changes > 0;
   }
 
-  async getTasks(): Promise<StudyTask[]> {
-    const rows = this.db.prepare(`SELECT * FROM tasks ORDER BY created_at DESC`).all() as TaskRow[];
+  async getTasks(userId: string): Promise<StudyTask[]> {
+    const rows = this.db
+      .prepare(`SELECT * FROM tasks WHERE user_id = ? ORDER BY created_at DESC`)
+      .all(userId) as TaskRow[];
     return rows.map(mapTaskRow);
   }
 
-  async getTaskById(id: string): Promise<StudyTask | undefined> {
-    const row = this.db.prepare(`SELECT * FROM tasks WHERE id = ?`).get(id) as TaskRow | undefined;
+  async getTaskById(userId: string, id: string): Promise<StudyTask | undefined> {
+    const row = this.db
+      .prepare(`SELECT * FROM tasks WHERE id = ? AND user_id = ?`)
+      .get(id, userId) as TaskRow | undefined;
     return row ? mapTaskRow(row) : undefined;
   }
 
-  async createTask(task: StudyTask): Promise<StudyTask> {
+  async createTask(userId: string, task: StudyTask): Promise<StudyTask> {
     this.db
       .prepare(
         `INSERT INTO tasks (id, user_id, date, title, subject_name, estimated_minutes, priority, status, created_at, updated_at)
-         VALUES (?, 'local-user', ?, ?, ?, ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            date = excluded.date,
            title = excluded.title,
@@ -534,10 +755,12 @@ export class SqliteStorageService implements StorageAdapter {
            estimated_minutes = excluded.estimated_minutes,
            priority = excluded.priority,
            status = excluded.status,
-           updated_at = excluded.updated_at`
+           updated_at = excluded.updated_at
+         WHERE tasks.user_id = excluded.user_id`
       )
       .run(
         task.id,
+        userId,
         task.date,
         task.title,
         task.subjectName ?? null,
@@ -550,8 +773,12 @@ export class SqliteStorageService implements StorageAdapter {
     return task;
   }
 
-  async updateTask(id: string, updates: Partial<StudyTask>): Promise<StudyTask | undefined> {
-    const existing = await this.getTaskById(id);
+  async updateTask(
+    userId: string,
+    id: string,
+    updates: Partial<StudyTask>
+  ): Promise<StudyTask | undefined> {
+    const existing = await this.getTaskById(userId, id);
     if (!existing) return undefined;
     const merged: StudyTask = {
       ...existing,
@@ -559,38 +786,44 @@ export class SqliteStorageService implements StorageAdapter {
       id,
       updatedAt: new Date().toISOString(),
     };
-    await this.createTask(merged);
+    await this.createTask(userId, merged);
     return merged;
   }
 
-  async deleteTask(id: string): Promise<boolean> {
-    const info = this.db.prepare(`DELETE FROM tasks WHERE id = ?`).run(id);
+  async deleteTask(userId: string, id: string): Promise<boolean> {
+    const info = this.db.prepare(`DELETE FROM tasks WHERE id = ? AND user_id = ?`).run(id, userId);
     return info.changes > 0;
   }
 
-  async getNotes(): Promise<StudyNote[]> {
-    const rows = this.db.prepare(`SELECT * FROM notes ORDER BY updated_at DESC`).all() as NoteRow[];
+  async getNotes(userId: string): Promise<StudyNote[]> {
+    const rows = this.db
+      .prepare(`SELECT * FROM notes WHERE user_id = ? ORDER BY updated_at DESC`)
+      .all(userId) as NoteRow[];
     return rows.map(mapNoteRow);
   }
 
-  async getNoteById(id: string): Promise<StudyNote | undefined> {
-    const row = this.db.prepare(`SELECT * FROM notes WHERE id = ?`).get(id) as NoteRow | undefined;
+  async getNoteById(userId: string, id: string): Promise<StudyNote | undefined> {
+    const row = this.db
+      .prepare(`SELECT * FROM notes WHERE id = ? AND user_id = ?`)
+      .get(id, userId) as NoteRow | undefined;
     return row ? mapNoteRow(row) : undefined;
   }
 
-  async createNote(note: StudyNote): Promise<StudyNote> {
+  async createNote(userId: string, note: StudyNote): Promise<StudyNote> {
     this.db
       .prepare(
         `INSERT INTO notes (id, user_id, title, content, tags_json, created_at, updated_at)
-         VALUES (?, 'local-user', ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            title = excluded.title,
            content = excluded.content,
            tags_json = excluded.tags_json,
-           updated_at = excluded.updated_at`
+           updated_at = excluded.updated_at
+         WHERE notes.user_id = excluded.user_id`
       )
       .run(
         note.id,
+        userId,
         note.title,
         note.content,
         JSON.stringify(note.tags),
@@ -600,8 +833,12 @@ export class SqliteStorageService implements StorageAdapter {
     return note;
   }
 
-  async updateNote(id: string, updates: Partial<StudyNote>): Promise<StudyNote | undefined> {
-    const existing = await this.getNoteById(id);
+  async updateNote(
+    userId: string,
+    id: string,
+    updates: Partial<StudyNote>
+  ): Promise<StudyNote | undefined> {
+    const existing = await this.getNoteById(userId, id);
     if (!existing) return undefined;
     const merged: StudyNote = {
       ...existing,
@@ -609,23 +846,23 @@ export class SqliteStorageService implements StorageAdapter {
       id,
       updatedAt: new Date().toISOString(),
     };
-    await this.createNote(merged);
+    await this.createNote(userId, merged);
     return merged;
   }
 
-  async deleteNote(id: string): Promise<boolean> {
-    const info = this.db.prepare(`DELETE FROM notes WHERE id = ?`).run(id);
+  async deleteNote(userId: string, id: string): Promise<boolean> {
+    const info = this.db.prepare(`DELETE FROM notes WHERE id = ? AND user_id = ?`).run(id, userId);
     return info.changes > 0;
   }
 
-  async getGoals(): Promise<StudyGoals> {
-    const row = this.db.prepare(`SELECT * FROM goals WHERE id = 'goals'`).get() as
+  async getGoals(userId: string): Promise<StudyGoals> {
+    const row = this.db.prepare(`SELECT * FROM goals WHERE user_id = ?`).get(userId) as
       GoalsRow | undefined;
     return row ? mapGoalsRow(row) : { ...DEFAULT_GOALS };
   }
 
-  async saveGoals(updates: Partial<StudyGoals>): Promise<StudyGoals> {
-    const current = await this.getGoals();
+  async saveGoals(userId: string, updates: Partial<StudyGoals>): Promise<StudyGoals> {
+    const current = await this.getGoals(userId);
     const next: StudyGoals = {
       ...current,
       ...updates,
@@ -635,7 +872,7 @@ export class SqliteStorageService implements StorageAdapter {
     this.db
       .prepare(
         `INSERT INTO goals (id, user_id, daily_minutes, weekly_minutes, monthly_minutes, daily_sessions_target, updated_at)
-         VALUES ('goals', 'local-user', ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            daily_minutes = excluded.daily_minutes,
            weekly_minutes = excluded.weekly_minutes,
@@ -644,6 +881,8 @@ export class SqliteStorageService implements StorageAdapter {
            updated_at = excluded.updated_at`
       )
       .run(
+        `goals:${userId}`,
+        userId,
         next.dailyMinutes,
         next.weeklyMinutes,
         next.monthlyMinutes,
@@ -653,39 +892,45 @@ export class SqliteStorageService implements StorageAdapter {
     return next;
   }
 
-  async reorderSubjects(subjects: Subject[]): Promise<Subject[]> {
-    const stmt = this.db.prepare(`UPDATE subjects SET sort_order = ?, updated_at = ? WHERE id = ?`);
+  async reorderSubjects(userId: string, subjects: Subject[]): Promise<Subject[]> {
+    const stmt = this.db.prepare(
+      `UPDATE subjects SET sort_order = ?, updated_at = ? WHERE id = ? AND user_id = ?`
+    );
     const now = new Date().toISOString();
     const tx = this.db.transaction((items: Subject[]) => {
       for (const s of items) {
-        stmt.run(s.order, now, s.id);
+        stmt.run(s.order, now, s.id, userId);
       }
     });
     tx(subjects);
-    return this.getSubjects();
+    return this.getSubjects(userId);
   }
 
-  async importAll(payload: {
-    settings?: Partial<UserSettings>;
-    sessions?: PomodoroSession[];
-    subjects?: Subject[];
-    tasks?: StudyTask[];
-    notes?: StudyNote[];
-    goals?: Partial<StudyGoals>;
-  }): Promise<void> {
+  async importAll(
+    userId: string,
+    payload: {
+      settings?: Partial<UserSettings>;
+      sessions?: PomodoroSession[];
+      subjects?: Subject[];
+      tasks?: StudyTask[];
+      notes?: StudyNote[];
+      goals?: Partial<StudyGoals>;
+    }
+  ): Promise<void> {
     const tx = this.db.transaction(() => {
-      this.db.prepare(`DELETE FROM sessions`).run();
-      this.db.prepare(`DELETE FROM subjects`).run();
-      this.db.prepare(`DELETE FROM tasks`).run();
-      this.db.prepare(`DELETE FROM notes`).run();
+      this.db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(userId);
+      this.db.prepare(`DELETE FROM subjects WHERE user_id = ?`).run(userId);
+      this.db.prepare(`DELETE FROM tasks WHERE user_id = ?`).run(userId);
+      this.db.prepare(`DELETE FROM notes WHERE user_id = ?`).run(userId);
 
       const sesStmt = this.db.prepare(
         `INSERT INTO sessions (id, user_id, date, start_time, end_time, duration_minutes, mode, subject_id, subject_name, topic_id, topic_name, notes, created_at)
-         VALUES (?, 'local-user', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       for (const s of payload.sessions ?? []) {
         sesStmt.run(
           s.id,
+          userId,
           s.date,
           s.startTime,
           s.endTime,
@@ -702,11 +947,12 @@ export class SqliteStorageService implements StorageAdapter {
 
       const subStmt = this.db.prepare(
         `INSERT INTO subjects (id, user_id, name, color, sort_order, topics_json, created_at, updated_at)
-         VALUES (?, 'local-user', ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       );
       for (const sub of payload.subjects ?? []) {
         subStmt.run(
           sub.id,
+          userId,
           sub.name,
           sub.color,
           sub.order,
@@ -718,11 +964,12 @@ export class SqliteStorageService implements StorageAdapter {
 
       const taskStmt = this.db.prepare(
         `INSERT INTO tasks (id, user_id, date, title, subject_name, estimated_minutes, priority, status, created_at, updated_at)
-         VALUES (?, 'local-user', ?, ?, ?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
       for (const t of payload.tasks ?? []) {
         taskStmt.run(
           t.id,
+          userId,
           t.date,
           t.title,
           t.subjectName ?? null,
@@ -736,11 +983,12 @@ export class SqliteStorageService implements StorageAdapter {
 
       const noteStmt = this.db.prepare(
         `INSERT INTO notes (id, user_id, title, content, tags_json, created_at, updated_at)
-         VALUES (?, 'local-user', ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
       );
       for (const n of payload.notes ?? []) {
         noteStmt.run(
           n.id,
+          userId,
           n.title,
           n.content,
           JSON.stringify(n.tags ?? []),
@@ -753,23 +1001,23 @@ export class SqliteStorageService implements StorageAdapter {
     tx();
 
     if (payload.settings) {
-      await this.saveSettings(payload.settings);
+      await this.saveSettings(userId, payload.settings);
     }
     if (payload.goals) {
-      await this.saveGoals(payload.goals);
+      await this.saveGoals(userId, payload.goals);
     }
   }
 
-  async clearAll(): Promise<void> {
+  async clearAll(userId: string): Promise<void> {
     const tx = this.db.transaction(() => {
-      this.db.prepare(`DELETE FROM sessions`).run();
-      this.db.prepare(`DELETE FROM subjects`).run();
-      this.db.prepare(`DELETE FROM tasks`).run();
-      this.db.prepare(`DELETE FROM notes`).run();
+      this.db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(userId);
+      this.db.prepare(`DELETE FROM subjects WHERE user_id = ?`).run(userId);
+      this.db.prepare(`DELETE FROM tasks WHERE user_id = ?`).run(userId);
+      this.db.prepare(`DELETE FROM notes WHERE user_id = ?`).run(userId);
     });
     tx();
-    await this.saveSettings(DEFAULT_SETTINGS);
-    await this.saveGoals(DEFAULT_GOALS);
+    await this.saveSettings(userId, DEFAULT_SETTINGS);
+    await this.saveGoals(userId, DEFAULT_GOALS);
   }
 
   close(): void {

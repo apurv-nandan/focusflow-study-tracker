@@ -8,10 +8,12 @@ import {
   FiFileText,
   FiHeadphones,
   FiHome,
+  FiLogOut,
   FiMenu,
   FiMoon,
   FiSearch,
   FiSettings,
+  FiShield,
   FiSun,
   FiTarget,
   FiVolume2,
@@ -21,6 +23,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { FloatingTimerWidget } from '@/components/FloatingTimerWidget';
 import { SearchModal } from '@/components/SearchModal';
 import { useAmbientSound } from '@/context/AmbientSoundContext';
+import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
 import { useTimerActions } from '@/context/TimerContext';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
@@ -40,6 +43,7 @@ const NAV_ITEMS = [
 
 export const Layout: React.FC = () => {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const { resolvedTheme, updateSettings } = useSettings();
   const { toggleStartPause, isFullscreen, setIsFullscreen } = useTimerActions();
   const { isPlaying, togglePlay } = useAmbientSound();
@@ -61,8 +65,13 @@ export const Layout: React.FC = () => {
     updateSettings({ theme: resolvedTheme === 'dark' ? 'light' : 'dark' });
   };
 
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
   const SidebarContent = (
-    <div className="flex h-full flex-col justify-between p-4">
+    <div className="flex h-full flex-col justify-between gap-4 p-4">
       <div>
         <div className="mb-6 flex items-center gap-3 px-2 pt-1">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white shadow-sm">
@@ -95,29 +104,75 @@ export const Layout: React.FC = () => {
               <span>{label}</span>
             </NavLink>
           ))}
+          {user?.role === 'admin' && (
+            <NavLink
+              to="/admin"
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
+                  isActive
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
+                }`
+              }
+            >
+              <FiShield className="h-4 w-4 shrink-0" />
+              <span>Admin Console</span>
+            </NavLink>
+          )}
         </nav>
       </div>
 
-      <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
-        <p className="font-medium text-slate-700 dark:text-slate-200">Shortcuts</p>
-        <div className="mt-2 space-y-1">
-          <div className="flex justify-between">
-            <span>Start / Pause</span>
-            <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] shadow-sm dark:bg-slate-900">
-              Ctrl+Space
-            </kbd>
+      <div className="space-y-3">
+        {user && (
+          <div className="rounded-2xl border border-slate-200/80 bg-white/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                  {user.name}
+                </p>
+                <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                  @{user.loginId}
+                </p>
+              </div>
+              {user.role === 'admin' && (
+                <span className="shrink-0 rounded-md bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent uppercase">
+                  Admin
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <FiLogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
           </div>
-          <div className="flex justify-between">
-            <span>New Task</span>
-            <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] shadow-sm dark:bg-slate-900">
-              Ctrl+N
-            </kbd>
-          </div>
-          <div className="flex justify-between">
-            <span>Quick Search</span>
-            <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] shadow-sm dark:bg-slate-900">
-              Ctrl+K
-            </kbd>
+        )}
+
+        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+          <p className="font-medium text-slate-700 dark:text-slate-200">Shortcuts</p>
+          <div className="mt-2 space-y-1">
+            <div className="flex justify-between">
+              <span>Start / Pause</span>
+              <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] shadow-sm dark:bg-slate-900">
+                Ctrl+Space
+              </kbd>
+            </div>
+            <div className="flex justify-between">
+              <span>New Task</span>
+              <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] shadow-sm dark:bg-slate-900">
+                Ctrl+N
+              </kbd>
+            </div>
+            <div className="flex justify-between">
+              <span>Quick Search</span>
+              <kbd className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] shadow-sm dark:bg-slate-900">
+                Ctrl+K
+              </kbd>
+            </div>
           </div>
         </div>
       </div>
@@ -146,7 +201,7 @@ export const Layout: React.FC = () => {
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-              className="h-full w-64 bg-white shadow-xl dark:bg-slate-900"
+              className="h-full w-64 overflow-y-auto bg-white shadow-xl dark:bg-slate-900"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-end px-4 pt-3">

@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AuthProvider } from '@/context/AuthContext';
 import { SettingsProvider } from '@/context/SettingsContext';
 import { StudyDataProvider } from '@/context/StudyDataContext';
 import { TimerProvider, useTimer } from '@/context/TimerContext';
@@ -37,11 +38,13 @@ const TimerHarness: React.FC = () => {
 const renderTimer = () =>
   render(
     <SettingsProvider>
-      <StudyDataProvider>
-        <TimerProvider>
-          <TimerHarness />
-        </TimerProvider>
-      </StudyDataProvider>
+      <AuthProvider>
+        <StudyDataProvider>
+          <TimerProvider>
+            <TimerHarness />
+          </TimerProvider>
+        </StudyDataProvider>
+      </AuthProvider>
     </SettingsProvider>
   );
 

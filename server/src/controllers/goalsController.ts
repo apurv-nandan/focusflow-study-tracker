@@ -1,4 +1,5 @@
-import { Request, Response, NextFunction } from 'express';
+import { NextFunction, Response } from 'express';
+import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { StorageAdapter } from '../services/storageService.js';
 import { StudyGoals } from '../types/index.js';
@@ -36,19 +37,23 @@ const sanitizeGoalsPayload = (body: unknown): Partial<StudyGoals> => {
 };
 
 export const createGoalsController = (storage: StorageAdapter) => ({
-  getGoals: async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  getGoals: async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const goals = await storage.getGoals();
+      const goals = await storage.getGoals(req.user!.id);
       sendSuccess(res, goals);
     } catch (error) {
       next(error);
     }
   },
 
-  saveGoals: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  saveGoals: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const updates = sanitizeGoalsPayload(req.body);
-      const saved = await storage.saveGoals(updates);
+      const saved = await storage.saveGoals(req.user!.id, updates);
       sendSuccess(res, saved);
     } catch (error) {
       next(error);

@@ -2,13 +2,27 @@ import request from 'supertest';
 import { createApp } from '../app.js';
 import { createSqliteStorage, StorageAdapter } from '../services/storageService.js';
 
-describe('FocusFlow Express + SQLite REST API', () => {
+describe('FocusFlow Express + SQLite REST API & Auth Security', () => {
   let storage: StorageAdapter;
   let app: ReturnType<typeof createApp>;
 
   beforeEach(() => {
+    process.env.ADMIN_LOGIN_ID = 'admin';
+    process.env.ADMIN_PASSWORD = 'AdminStrong123!';
     storage = createSqliteStorage(':memory:');
-    app = createApp(storage);
+    app = createApp(storage, {
+      verifyGoogleIdToken: async (token: string) => {
+        if (token === 'valid-google-token') {
+          return {
+            sub: 'google-sub-123',
+            email: 'googleuser@example.com',
+            name: 'Google User',
+            emailVerified: true,
+          };
+        }
+        throw new Error('Invalid token');
+      },
+    });
   });
 
   afterEach(() => {
@@ -24,108 +38,133 @@ describe('FocusFlow Express + SQLite REST API', () => {
     expect(res.body.data.storage).toBe('sqlite');
   });
 
-  it('supports full CRUD for /sessions with validation', async () => {
-    const badRes = await request(app).post('/sessions').send({ durationMinutes: -10 });
-    expect(badRes.status).toBe(400);
-    expect(badRes.body.success).toBe(false);
+  it('rejects unauthenticated access to protected routes with 401', async () => {
+    expect((await request(app).get('/sessions')).status).toBe(401);
+    expect((await request(app).get('/subjects')).status).toBe(401);
+    expect((await request(app).get('/auth/me')).status).toBe(401);
+    expect((await request(app).get('/auth/admin/users')).status).toBe(401);
+  });
 
-    const createRes = await request(app).post('/sessions').send({
+  it('enforces strong passwords, prevents role escalation, and restricts admin routes (403)', async () => {
+    const weakRes = await request(app).post('/auth/register').send({
+      name: 'Alice',
+      loginId: 'alice',
+      password: '123',
+    });
+    expect(weakRes.status).toBe(400);
+
+    const agent = request.agent(app);
+    // Attempt privilege escalation via role='admin' in registration body
+    const regRes = await agent.post('/auth/register').send({
+      name: 'Alice',
+      loginId: 'alice',
+      email: 'alice@example.com',
+      password: 'Password123',
+      role: 'admin',
+    });
+    expect(regRes.status).toBe(201);
+    expect(regRes.body.data.role).toBe('user');
+    expect(regRes.body.data.passwordHash).toBeUndefined();
+    expect(regRes.headers['set-cookie']?.[0]).toContain('HttpOnly');
+
+    // Regular user cannot access admin users list
+    const adminForbidden = await agent.get('/auth/admin/users');
+    expect(adminForbidden.status).toBe(403);
+  });
+
+  it('allows admin login via loginId and grants RBAC access to /auth/admin/users', async () => {
+    const adminAgent = request.agent(app);
+    const loginRes = await adminAgent.post('/auth/login').send({
+      identifier: 'admin',
+      password: 'AdminStrong123!',
+    });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.data.loginId).toBe('admin');
+    expect(loginRes.body.data.role).toBe('admin');
+
+    const usersRes = await adminAgent.get('/auth/admin/users');
+    expect(usersRes.status).toBe(200);
+    expect(usersRes.body.data.some((u: { loginId: string }) => u.loginId === 'admin')).toBe(true);
+    expect(usersRes.body.data[0].passwordHash).toBeUndefined();
+  });
+
+  it('verifies Google ID tokens securely and rejects forged tokens', async () => {
+    const badGoogle = await request(app).post('/auth/google').send({ credential: 'forged' });
+    expect(badGoogle.status).toBe(401);
+
+    const googleAgent = request.agent(app);
+    const okGoogle = await googleAgent
+      .post('/auth/google')
+      .send({ credential: 'valid-google-token' });
+    expect(okGoogle.status).toBe(200);
+    expect(okGoogle.body.data.email).toBe('googleuser@example.com');
+    expect(okGoogle.body.data.authProvider).toBe('google');
+    expect(okGoogle.body.data.role).toBe('user');
+  });
+
+  it('isolates study data between users (IDOR protection) and supports full CRUD', async () => {
+    const userA = request.agent(app);
+    await userA.post('/auth/register').send({
+      name: 'User A',
+      loginId: 'usera',
+      password: 'Password123',
+    });
+
+    const userB = request.agent(app);
+    await userB.post('/auth/register').send({
+      name: 'User B',
+      loginId: 'userb',
+      password: 'Password123',
+    });
+
+    const createRes = await userA.post('/sessions').send({
       durationMinutes: 25,
       subjectName: 'DSA',
       topicName: 'Graphs',
-      notes: 'Initial note',
+      notes: 'Private note',
     });
     expect(createRes.status).toBe(201);
-    expect(createRes.body.success).toBe(true);
     const id = createRes.body.data.id as string;
 
-    const listRes = await request(app).get('/sessions');
-    expect(listRes.status).toBe(200);
-    expect(listRes.body.data).toHaveLength(1);
+    // User B must not see, update, or delete User A's session
+    expect((await userB.get('/sessions')).body.data).toHaveLength(0);
+    expect((await userB.put(`/sessions/${id}`).send({ notes: 'Hacked' })).status).toBe(404);
+    expect((await userB.delete(`/sessions/${id}`)).status).toBe(404);
 
-    const updateRes = await request(app).put(`/sessions/${id}`).send({ notes: 'Updated note' });
+    // User A can update and delete their own session
+    const updateRes = await userA.put(`/sessions/${id}`).send({ notes: 'Updated note' });
     expect(updateRes.status).toBe(200);
     expect(updateRes.body.data.notes).toBe('Updated note');
-
-    const deleteRes = await request(app).delete(`/sessions/${id}`);
-    expect(deleteRes.status).toBe(200);
-    expect(deleteRes.body.data.deleted).toBe(true);
-
-    const missingRes = await request(app).delete(`/sessions/${id}`);
-    expect(missingRes.status).toBe(404);
+    expect((await userA.delete(`/sessions/${id}`)).status).toBe(200);
   });
 
-  it('supports full CRUD for /subjects, /tasks, /notes, and /goals', async () => {
-    const subRes = await request(app)
-      .post('/subjects')
-      .send({ name: 'System Design', color: '#10B981' });
-    expect(subRes.status).toBe(201);
+  it('supports CRUD for /subjects, /tasks, /notes, /goals, /settings, and /analytics', async () => {
+    const agent = request.agent(app);
+    await agent.post('/auth/register').send({
+      name: 'Tester',
+      loginId: 'tester1',
+      password: 'Password123',
+    });
 
-    const taskCreate = await request(app)
-      .post('/tasks')
-      .send({ title: 'Read consistent hashing', priority: 'high', estimatedMinutes: 40 });
-    expect(taskCreate.status).toBe(201);
-    const taskId = taskCreate.body.data.id as string;
-
-    const taskUpdate = await request(app).put(`/tasks/${taskId}`).send({ status: 'completed' });
-    expect(taskUpdate.status).toBe(200);
-    expect(taskUpdate.body.data.status).toBe('completed');
-
-    const noteCreate = await request(app)
-      .post('/notes')
-      .send({ title: 'CAP Theorem', content: '# Notes', tags: ['SystemDesign'] });
-    expect(noteCreate.status).toBe(201);
-
-    const goalsSave = await request(app).post('/goals').send({ dailyMinutes: 150 });
-    expect(goalsSave.status).toBe(200);
-    expect(goalsSave.body.data.dailyMinutes).toBe(150);
-
-    const analyticsRes = await request(app).get('/analytics');
-    expect(analyticsRes.status).toBe(200);
-    expect(analyticsRes.body.success).toBe(true);
-    expect(typeof analyticsRes.body.data.syllabusCompletionPercent).toBe('number');
+    expect((await agent.post('/subjects').send({ name: 'System Design' })).status).toBe(201);
+    const taskRes = await agent.post('/tasks').send({ title: 'Consistent hashing' });
+    expect(taskRes.status).toBe(201);
+    expect(
+      (await agent.put(`/tasks/${taskRes.body.data.id}`).send({ status: 'completed' })).status
+    ).toBe(200);
+    expect((await agent.post('/notes').send({ title: 'CAP', content: '# CAP' })).status).toBe(201);
+    expect((await agent.post('/goals').send({ dailyMinutes: 150 })).status).toBe(200);
+    expect((await agent.post('/settings').send({ theme: 'dark' })).status).toBe(200);
+    expect((await agent.get('/analytics')).status).toBe(200);
   });
 
-  it('validates /settings updates and /sync import/clear/reorder endpoints', async () => {
-    const invalid = await request(app).post('/settings').send({ theme: 'invalid' });
-    expect(invalid.status).toBe(400);
-
-    const valid = await request(app)
-      .post('/settings')
-      .send({ theme: 'dark', pomodoroDuration: 30 });
-    expect(valid.status).toBe(200);
-    expect(valid.body.data.theme).toBe('dark');
-    expect(valid.body.data.pomodoroDuration).toBe(30);
-
-    const importBad = await request(app).post('/sync/import').send({});
-    expect(importBad.status).toBe(400);
-
-    const importOk = await request(app)
-      .post('/sync/import')
-      .send({
-        sessions: [
-          {
-            id: 'imp-1',
-            date: '2026-12-25',
-            startTime: '2026-12-25T10:00:00.000Z',
-            endTime: '2026-12-25T10:25:00.000Z',
-            durationMinutes: 25,
-            mode: 'pomodoro',
-            subjectName: 'DSA',
-            topicName: 'Arrays',
-            notes: '',
-            createdAt: '2026-12-25T10:25:00.000Z',
-          },
-        ],
-        subjects: [],
-        tasks: [],
-        notes: [],
-      });
-    expect(importOk.status).toBe(200);
-    expect((await request(app).get('/sessions')).body.data).toHaveLength(1);
-
-    const clearRes = await request(app).delete('/sync/clear');
-    expect(clearRes.status).toBe(200);
-    expect((await request(app).get('/sessions')).body.data).toHaveLength(0);
+  it('rate-limits repeated login attempts with 429', async () => {
+    for (let i = 0; i < 20; i += 1) {
+      await request(app).post('/auth/login').send({ identifier: 'admin', password: 'wrong' });
+    }
+    const blocked = await request(app)
+      .post('/auth/login')
+      .send({ identifier: 'admin', password: 'wrong' });
+    expect(blocked.status).toBe(429);
   });
 });

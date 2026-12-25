@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Request, Response, NextFunction } from 'express';
+import { NextFunction, Response } from 'express';
+import { AuthenticatedRequest } from '../middleware/authMiddleware.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { StorageAdapter } from '../services/storageService.js';
 import { StudyNote } from '../types/index.js';
@@ -39,16 +40,20 @@ const sanitizeNoteUpdates = (body: unknown): Partial<StudyNote> => {
 };
 
 export const createNotesController = (storage: StorageAdapter) => ({
-  getNotes: async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  getNotes: async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const notes = await storage.getNotes();
+      const notes = await storage.getNotes(req.user!.id);
       sendSuccess(res, notes);
     } catch (error) {
       next(error);
     }
   },
 
-  createNote: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  createNote: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const sanitized = sanitizeNoteUpdates(req.body);
       const body = req.body as Partial<StudyNote>;
@@ -61,18 +66,22 @@ export const createNotesController = (storage: StorageAdapter) => ({
         createdAt: typeof body.createdAt === 'string' ? body.createdAt : now,
         updatedAt: now,
       };
-      const created = await storage.createNote(note);
+      const created = await storage.createNote(req.user!.id, note);
       sendSuccess(res, created, 201);
     } catch (error) {
       next(error);
     }
   },
 
-  updateNote: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  updateNote: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const id = String(req.params.id).trim();
       const updates = sanitizeNoteUpdates(req.body);
-      const updated = await storage.updateNote(id, updates);
+      const updated = await storage.updateNote(req.user!.id, id, updates);
       if (!updated) {
         next(new AppError(`Note ${id} not found`, 404));
         return;
@@ -83,10 +92,14 @@ export const createNotesController = (storage: StorageAdapter) => ({
     }
   },
 
-  deleteNote: async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  deleteNote: async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
     try {
       const id = String(req.params.id).trim();
-      const deleted = await storage.deleteNote(id);
+      const deleted = await storage.deleteNote(req.user!.id, id);
       if (!deleted) {
         next(new AppError(`Note ${id} not found`, 404));
         return;
