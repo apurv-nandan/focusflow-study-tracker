@@ -118,16 +118,33 @@ const GoalsPage: React.FC = () => {
             Lock in daily, weekly, and monthly targets to climb the Blue Lock rankings.
           </p>
         </div>
-        {progress.dailyPercent >= 100 && (
-          <button
-            type="button"
-            onClick={() => void confetti({ particleCount: 90, spread: 70, origin: { y: 0.65 } })}
-            className="apple-btn-primary"
-          >
-            <FiAward className="h-4 w-4" />
-            Daily Goal Achieved!
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="apple-card flex items-center gap-2.5 px-3.5 py-2">
+            <img
+              src="/images/bluelock/nagi.png"
+              alt="Seishiro Nagi"
+              className="h-9 w-9 shrink-0 rounded-xl border border-violet-400/40 bg-[#07112B] object-cover object-top"
+            />
+            <div>
+              <p className="font-display text-xs font-bold text-slate-900 uppercase dark:text-white">
+                Seishiro Nagi
+              </p>
+              <p className="font-mono text-[10px] text-violet-500 dark:text-violet-300">
+                #11 · Effortless Trap
+              </p>
+            </div>
+          </div>
+          {progress.dailyPercent >= 100 && (
+            <button
+              type="button"
+              onClick={() => void confetti({ particleCount: 90, spread: 70, origin: { y: 0.65 } })}
+              className="apple-btn-primary"
+            >
+              <FiAward className="h-4 w-4" />
+              Daily Goal Achieved!
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Progress Rings */}

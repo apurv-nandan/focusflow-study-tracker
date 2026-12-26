@@ -37,7 +37,10 @@ export const FloatingTimerWidget: React.FC = React.memo(() => {
             </div>
             <button
               type="button"
-              onClick={() => navigate('/timer')}
+              onClick={() => {
+                void import('@/pages/TimerPage');
+                navigate('/timer');
+              }}
               aria-label="Open full timer view"
               className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >

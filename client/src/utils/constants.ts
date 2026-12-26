@@ -85,6 +85,78 @@ export const MOTIVATIONAL_QUOTES: Array<{ text: string; author: string }> = [
   },
 ];
 
+export interface BlueLockStriker {
+  id: 'isagi' | 'rin' | 'bachira' | 'nagi';
+  name: string;
+  shortName: string;
+  jersey: string;
+  weapon: string;
+  quote: string;
+  image: string;
+  accentHex: string;
+  route: string;
+  arenaLabel: string;
+}
+
+export const BLUE_LOCK_STRIKERS: BlueLockStriker[] = [
+  {
+    id: 'isagi',
+    name: 'Yoichi Isagi',
+    shortName: 'Isagi',
+    jersey: '#11',
+    weapon: 'Metavision & Flow',
+    quote: 'Solve the puzzle. Adapt and reconstruct until you claim Rank #1.',
+    image: '/images/bluelock/isagi.png',
+    accentHex: '#0066FF',
+    route: '/timer',
+    arenaLabel: 'Flow Arena',
+  },
+  {
+    id: 'rin',
+    name: 'Rin Itoshi',
+    shortName: 'Rin',
+    jersey: '#10',
+    weapon: 'Puppeteer Precision',
+    quote: 'Control every variable on the field with cold calculation.',
+    image: '/images/bluelock/rin.png',
+    accentHex: '#14B8A6',
+    route: '/analytics',
+    arenaLabel: 'Metavision Telemetry',
+  },
+  {
+    id: 'bachira',
+    name: 'Meguru Bachira',
+    shortName: 'Bachira',
+    jersey: '#8',
+    weapon: 'Monster Dribble',
+    quote: 'Follow your curiosity and turn tough topics into pure play.',
+    image: '/images/bluelock/bachira.png',
+    accentHex: '#F59E0B',
+    route: '/syllabus',
+    arenaLabel: 'Weapon Arsenal',
+  },
+  {
+    id: 'nagi',
+    name: 'Seishiro Nagi',
+    shortName: 'Nagi',
+    jersey: '#11',
+    weapon: 'Zero-Friction Trap',
+    quote: 'Make complex breakthroughs look effortless with crisp daily goals.',
+    image: '/images/bluelock/nagi.png',
+    accentHex: '#8B5CF6',
+    route: '/goals',
+    arenaLabel: 'Prodigy Targets',
+  },
+];
+
+export const getStrikerForAccent = (accentHex: string): BlueLockStriker => {
+  const normalized = accentHex.trim().toLowerCase();
+  return (
+    BLUE_LOCK_STRIKERS.find((s) => s.accentHex.toLowerCase() === normalized) ??
+    BLUE_LOCK_STRIKERS[0]
+  );
+};
+
 export interface BlueLockRankInfo {
   rankNumber: number;
   title: string;

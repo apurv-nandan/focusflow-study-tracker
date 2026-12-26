@@ -256,10 +256,17 @@ const SyllabusPage: React.FC = () => {
           </p>
         </div>
         <div className="apple-card flex items-center gap-3 px-4 py-2.5">
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Overall Syllabus
-          </span>
-          <span className="text-sm font-semibold text-accent">{overallProgress}%</span>
+          <img
+            src="/images/bluelock/bachira.png"
+            alt="Meguru Bachira"
+            className="h-10 w-10 shrink-0 rounded-xl border border-amber-400/40 bg-[#07112B] object-cover object-top"
+          />
+          <div>
+            <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Overall Syllabus · #8 Bachira
+            </span>
+            <span className="font-display text-sm font-bold text-accent">{overallProgress}%</span>
+          </div>
         </div>
       </div>
 

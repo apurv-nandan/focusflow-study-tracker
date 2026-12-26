@@ -1,25 +1,38 @@
 import { motion } from 'framer-motion';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { FiArrowRight, FiCheckCircle, FiClock, FiPlay, FiZap } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BlueLockEmblem } from '@/components/BlueLockEmblem';
 import { LoadingState } from '@/components/StateFeedback';
 import { useAuth } from '@/context/AuthContext';
+import { useSettings } from '@/context/SettingsContext';
 import { useStudyData } from '@/context/StudyDataContext';
 import { useTimerActions } from '@/context/TimerContext';
 import {
+  BLUE_LOCK_STRIKERS,
   computeStreaks,
   formatMinutesHuman,
   getBlueLockRank,
+  getStrikerForAccent,
   toLocalDateKey,
 } from '@/utils/constants';
 
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { settings, updateSettings } = useSettings();
   const { isLoading, sessions, tasks, goals } = useStudyData();
   const { startIfIdle } = useTimerActions();
+
+  useEffect(() => {
+    void import('@/pages/TimerPage');
+  }, []);
+
+  const activeStriker = useMemo(
+    () => getStrikerForAccent(settings.accentColor),
+    [settings.accentColor]
+  );
 
   const stats = useMemo(() => {
     const todayKey = toLocalDateKey();
@@ -103,15 +116,26 @@ const DashboardPage: React.FC = () => {
       <motion.section
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bl-hero-card p-6 sm:p-7"
+        className="bl-hero-card p-6 sm:pr-56 sm:pl-7 sm:py-7"
       >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-16 -right-12 h-56 w-56 rounded-full bg-cyan-400/20 blur-3xl"
         />
-        <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-center">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-2 bottom-0 hidden h-[225px] w-48 overflow-hidden sm:block"
+        >
+          <img
+            src={activeStriker.image}
+            alt={activeStriker.name}
+            className="h-[250px] w-full object-contain object-top opacity-95 drop-shadow-[0_0_20px_rgba(0,229,255,0.4)] transition-all duration-300"
+          />
+        </div>
+
+        <div className="relative z-10 flex flex-col justify-between gap-5">
           <div className="flex items-start gap-4">
-            <BlueLockEmblem size={52} />
+            <BlueLockEmblem size={50} />
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-400/15 px-2.5 py-0.5 font-display text-[11px] font-bold tracking-wider text-cyan-300 uppercase">
@@ -125,7 +149,8 @@ const DashboardPage: React.FC = () => {
                 {user ? `${user.name}'s Ego Arena` : 'Striker Command Deck'}
               </h1>
               <p className="mt-1 text-sm text-blue-100/80">
-                {stats.rank.title} · Lock in your focus blocks and devour today&apos;s targets.
+                Partner: <span className="font-semibold text-cyan-300">{activeStriker.name}</span> ·
+                &ldquo;{activeStriker.quote}&rdquo;
               </p>
 
               <div className="mt-3 max-w-sm">
@@ -147,14 +172,42 @@ const DashboardPage: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleQuickStart}
-            className="apple-btn-primary shrink-0 px-6 py-3.5 text-sm uppercase"
-          >
-            <FiPlay className="h-4 w-4" />
-            Enter Flow Match
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleQuickStart}
+              className="apple-btn-primary shrink-0 px-6 py-3 text-sm uppercase"
+            >
+              <FiPlay className="h-4 w-4" />
+              Enter Flow Match
+            </button>
+
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 p-1">
+              {BLUE_LOCK_STRIKERS.map((s) => {
+                const selected = s.id === activeStriker.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => updateSettings({ accentColor: s.accentHex })}
+                    title={`Switch Striker & Aura to ${s.name}`}
+                    className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                      selected
+                        ? 'bg-white/20 text-white shadow-sm'
+                        : 'text-blue-100/70 hover:bg-white/10 hover:text-white'
+                    }`}
+                  >
+                    <img
+                      src={s.image}
+                      alt={s.shortName}
+                      className="h-5 w-5 rounded-md bg-[#050814] object-cover object-top"
+                    />
+                    <span className="font-display">{s.shortName}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </motion.section>
 

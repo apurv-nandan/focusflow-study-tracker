@@ -4,7 +4,7 @@ import { NumberInput } from '@/components/NumberInput';
 import { useSettings } from '@/context/SettingsContext';
 import { useStudyData } from '@/context/StudyDataContext';
 import { AmbientSoundId, ThemeMode } from '@/types';
-import { ACCENT_COLORS, AMBIENT_SOUNDS } from '@/utils/constants';
+import { ACCENT_COLORS, AMBIENT_SOUNDS, BLUE_LOCK_STRIKERS } from '@/utils/constants';
 import { sanitizeExportPayload } from '@/utils/storage';
 
 const SettingsPage: React.FC = () => {
@@ -120,23 +120,39 @@ const SettingsPage: React.FC = () => {
         </div>
 
         <div>
-          <label className="mb-2 block text-xs font-medium text-slate-500">Accent Color</label>
+          <label className="mb-2 block text-xs font-medium text-slate-500">
+            Striker Aura &amp; Accent Color
+          </label>
           <div className="flex flex-wrap items-center gap-3">
-            {ACCENT_COLORS.map((c) => (
-              <button
-                key={c.hex}
-                type="button"
-                onClick={() => updateSettings({ accentColor: c.hex })}
-                title={c.name}
-                aria-label={`Select ${c.name} accent color`}
-                className={`h-8 w-8 rounded-full transition ${
-                  settings.accentColor.toLowerCase() === c.hex.toLowerCase()
-                    ? 'ring-2 ring-slate-900 ring-offset-2 dark:ring-white dark:ring-offset-slate-900'
-                    : 'hover:scale-105'
-                }`}
-                style={{ backgroundColor: c.hex }}
-              />
-            ))}
+            {ACCENT_COLORS.map((c) => {
+              const striker = BLUE_LOCK_STRIKERS.find(
+                (s) => s.accentHex.toLowerCase() === c.hex.toLowerCase()
+              );
+              const isSelected = settings.accentColor.toLowerCase() === c.hex.toLowerCase();
+              return (
+                <button
+                  key={c.hex}
+                  type="button"
+                  onClick={() => updateSettings({ accentColor: c.hex })}
+                  title={c.name}
+                  aria-label={`Select ${c.name} accent color`}
+                  className={`flex items-center gap-1.5 rounded-full border p-1 transition ${
+                    isSelected
+                      ? 'border-slate-900 bg-slate-100 ring-2 ring-accent/40 dark:border-white dark:bg-slate-800'
+                      : 'border-slate-200 hover:scale-105 dark:border-slate-700'
+                  }`}
+                >
+                  {striker && (
+                    <img
+                      src={striker.image}
+                      alt={striker.shortName}
+                      className="h-6 w-6 rounded-full bg-[#07112B] object-cover object-top"
+                    />
+                  )}
+                  <span className="h-6 w-6 rounded-full" style={{ backgroundColor: c.hex }} />
+                </button>
+              );
+            })}
             <input
               type="color"
               value={settings.accentColor}

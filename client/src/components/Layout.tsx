@@ -30,7 +30,7 @@ import { useSettings } from '@/context/SettingsContext';
 import { useStudyData } from '@/context/StudyDataContext';
 import { useTimerActions } from '@/context/TimerContext';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
-import { formatMinutesHuman, getBlueLockRank } from '@/utils/constants';
+import { formatMinutesHuman, getBlueLockRank, getStrikerForAccent } from '@/utils/constants';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: FiHome },
@@ -48,12 +48,17 @@ const NAV_ITEMS = [
 export const Layout: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { resolvedTheme, updateSettings } = useSettings();
+  const { settings, resolvedTheme, updateSettings } = useSettings();
   const { sessions, backendOnline } = useStudyData();
   const { toggleStartPause, isFullscreen, setIsFullscreen } = useTimerActions();
   const { isPlaying, togglePlay } = useAmbientSound();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+
+  const activeStriker = useMemo(
+    () => getStrikerForAccent(settings.accentColor),
+    [settings.accentColor]
+  );
 
   const totalFocusMinutes = useMemo(
     () =>
@@ -139,13 +144,22 @@ export const Layout: React.FC = () => {
         {user && (
           <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 to-white p-3.5 dark:border-cyan-500/25 dark:from-[#0D1A3B] dark:to-[#081024]">
             <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
-                  {user.name}
-                </p>
-                <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                  @{user.loginId}
-                </p>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-accent/40 bg-[#07112B]">
+                  <img
+                    src={activeStriker.image}
+                    alt={activeStriker.name}
+                    className="h-full w-full object-cover object-top"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                    {user.name}
+                  </p>
+                  <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                    @{user.loginId}
+                  </p>
+                </div>
               </div>
               <span className="shrink-0 rounded-lg border border-accent/35 bg-accent-soft px-2 py-0.5 font-display text-[11px] font-bold tracking-wider text-accent">
                 BL #{rankInfo.rankNumber}

@@ -15,13 +15,14 @@ import { useSettings } from '@/context/SettingsContext';
 import { useStudyData } from '@/context/StudyDataContext';
 import { useTimer } from '@/context/TimerContext';
 import { TimerMode } from '@/types';
-import { formatClock, TIMER_MODE_LABELS } from '@/utils/constants';
+import { formatClock, getStrikerForAccent, TIMER_MODE_LABELS } from '@/utils/constants';
 
 const MODES: TimerMode[] = ['pomodoro', 'shortBreak', 'longBreak'];
 
 const TimerPage: React.FC = () => {
   const { settings, updateSettings } = useSettings();
   const { subjects } = useStudyData();
+  const activeStriker = getStrikerForAccent(settings.accentColor);
   const {
     mode,
     status,
@@ -136,10 +137,15 @@ const TimerPage: React.FC = () => {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
-            className="mt-8 flex max-w-lg items-start justify-between gap-4 rounded-2xl border border-accent/20 bg-accent-soft px-5 py-4 text-left"
+            className="mt-8 flex max-w-lg items-center justify-between gap-4 rounded-2xl border border-accent/25 bg-accent-soft px-5 py-4 text-left"
           >
-            <div>
-              <span className="bl-badge mb-2">Goal Scored // Focus Logged</span>
+            <img
+              src={activeStriker.image}
+              alt={activeStriker.name}
+              className="h-14 w-14 shrink-0 rounded-xl border border-accent/35 bg-[#07112B] object-cover object-top"
+            />
+            <div className="min-w-0 flex-1">
+              <span className="bl-badge mb-1.5">Goal Scored // Focus Logged</span>
               <p className="text-sm font-medium text-slate-900 dark:text-white">
                 &ldquo;{lastQuote.text}&rdquo;
               </p>
@@ -201,6 +207,26 @@ const TimerPage: React.FC = () => {
         </div>
 
         <div className="space-y-6">
+          {/* Active Striker Companion */}
+          <section className="bl-hero-card flex items-center gap-3.5 p-4">
+            <img
+              src={activeStriker.image}
+              alt={activeStriker.name}
+              className="h-16 w-14 shrink-0 rounded-xl border border-cyan-400/35 bg-[#050814] object-cover object-top"
+            />
+            <div className="min-w-0">
+              <span className="font-mono text-[10px] font-semibold tracking-wider text-cyan-300 uppercase">
+                {activeStriker.jersey} · {activeStriker.weapon}
+              </span>
+              <p className="font-display text-sm font-bold text-white uppercase">
+                {activeStriker.name}
+              </p>
+              <p className="mt-0.5 line-clamp-2 text-xs text-blue-100/80">
+                &ldquo;{activeStriker.quote}&rdquo;
+              </p>
+            </div>
+          </section>
+
           {/* Session Context */}
           <section className="apple-card space-y-4 p-6">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">

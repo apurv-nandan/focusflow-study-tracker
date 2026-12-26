@@ -143,14 +143,30 @@ const AnalyticsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <span className="bl-badge mb-1.5">Blue Lock // Metavision Telemetry</span>
-        <h1 className="font-display text-2xl font-bold tracking-wide text-slate-900 uppercase dark:text-white">
-          Metavision Analytics
-        </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Analyze your spatial focus patterns, Flow streaks, and weapon mastery.
-        </p>
+      <div className="bl-hero-card flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-center">
+        <div>
+          <span className="inline-flex items-center rounded-full border border-cyan-400/35 bg-cyan-400/15 px-2.5 py-0.5 font-display text-[11px] font-semibold tracking-wider text-cyan-300 uppercase">
+            Blue Lock // Metavision Telemetry
+          </span>
+          <h1 className="mt-2 font-display text-2xl font-bold tracking-wide text-white uppercase">
+            Metavision Analytics
+          </h1>
+          <p className="mt-1 text-sm text-blue-100/80">
+            Rin Itoshi Protocol — Analyze your spatial focus patterns, Flow streaks, and weapon
+            mastery.
+          </p>
+        </div>
+        <div className="flex items-center gap-3 self-start rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 sm:self-center">
+          <img
+            src="/images/bluelock/rin.png"
+            alt="Rin Itoshi"
+            className="h-14 w-14 shrink-0 rounded-xl border border-teal-400/40 bg-[#050814] object-cover object-top"
+          />
+          <div>
+            <p className="font-display text-sm font-bold text-white uppercase">Rin Itoshi</p>
+            <p className="font-mono text-[11px] text-teal-300">#10 · Puppeteer Precision</p>
+          </div>
+        </div>
       </div>
 
       {/* Top Insights */}
