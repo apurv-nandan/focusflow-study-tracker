@@ -298,23 +298,23 @@ export const Layout: React.FC = () => {
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         {/* Floating Glass Top Navbar */}
         <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6">
-          <div className="bl-glass-nav flex h-14 items-center justify-between rounded-2xl px-3.5 sm:px-5">
-            <div className="flex items-center gap-3">
+          <div className="bl-glass-nav flex h-14 items-center justify-between gap-2 rounded-2xl px-3 sm:px-5">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
-                className="rounded-xl p-2 text-slate-600 transition hover:bg-blue-100/60 lg:hidden dark:text-slate-300 dark:hover:bg-white/10"
+                className="shrink-0 rounded-xl p-2 text-slate-600 transition hover:bg-blue-100/60 lg:hidden dark:text-slate-300 dark:hover:bg-white/10"
               >
                 <FiMenu className="h-5 w-5" />
               </button>
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                className="flex items-center gap-2.5 rounded-xl border border-blue-200/80 bg-white/80 px-3 py-1.5 text-sm text-slate-400 shadow-sm transition hover:border-accent/50 sm:w-72 dark:border-cyan-500/20 dark:bg-[#0A132C]/80 dark:hover:border-cyan-400/50"
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-blue-200/80 bg-white/80 px-3 py-1.5 text-sm text-slate-400 shadow-sm transition hover:border-accent/50 sm:w-72 sm:flex-none sm:gap-2.5 dark:border-cyan-500/20 dark:bg-[#0A132C]/80 dark:hover:border-cyan-400/50"
               >
-                <FiSearch className="h-4 w-4 text-accent" />
-                <span className="flex-1 truncate text-left text-xs sm:text-sm">
+                <FiSearch className="h-4 w-4 shrink-0 text-accent" />
+                <span className="min-w-0 flex-1 truncate text-left text-xs sm:text-sm">
                   Search drills, notes, syllabus...
                 </span>
                 <kbd className="hidden rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 sm:inline dark:bg-slate-800 dark:text-slate-400">
@@ -323,7 +323,7 @@ export const Layout: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <span className="hidden items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider text-accent uppercase md:inline-flex">
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
