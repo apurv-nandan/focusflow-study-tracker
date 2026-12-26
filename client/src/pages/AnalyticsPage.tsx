@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { FiAward, FiBookOpen, FiClock, FiTrendingUp, FiZap } from 'react-icons/fi';
 import {
   Area,
@@ -26,11 +26,40 @@ import {
 
 const PIE_PALETTE = ['#3B82F6', '#10B981', '#8B5CF6', '#F59E0B', '#EC4899', '#06B6D4'];
 
+type RangeFilter = 'all' | '7d' | '14d' | '30d' | '90d';
+
+const RANGE_OPTIONS: Array<{ id: RangeFilter; label: string }> = [
+  { id: 'all', label: 'All Time' },
+  { id: '7d', label: '7D' },
+  { id: '14d', label: '14D' },
+  { id: '30d', label: '30D' },
+  { id: '90d', label: '90D' },
+];
+
 const AnalyticsPage: React.FC = () => {
   const { isLoading, sessions, subjects } = useStudyData();
+  const [range, setRange] = useState<RangeFilter>('all');
 
   const analytics = useMemo(() => {
-    const focusSessions = sessions.filter((s) => s.mode === 'pomodoro');
+    const allFocus = sessions.filter((s) => s.mode === 'pomodoro');
+    const cutoffDays =
+      range === '7d'
+        ? 7
+        : range === '14d'
+          ? 14
+          : range === '30d'
+            ? 30
+            : range === '90d'
+              ? 90
+              : null;
+    const cutoffDate = cutoffDays
+      ? (() => {
+          const d = new Date();
+          d.setDate(d.getDate() - (cutoffDays - 1));
+          return toLocalDateKey(d);
+        })()
+      : null;
+    const focusSessions = cutoffDate ? allFocus.filter((s) => s.date >= cutoffDate) : allFocus;
     const minutesByDate = new Map<string, number>();
     const sessionsByDate = new Map<string, number>();
     const minutesBySubject = new Map<string, number>();
@@ -129,7 +158,7 @@ const AnalyticsPage: React.FC = () => {
       distribution,
       heatmap,
     };
-  }, [sessions, subjects]);
+  }, [range, sessions, subjects]);
 
   if (isLoading) return <LoadingState />;
 
@@ -155,8 +184,24 @@ const AnalyticsPage: React.FC = () => {
             Rin Itoshi Protocol — Analyze your spatial focus patterns, Flow streaks, and weapon
             mastery.
           </p>
+          <div className="mt-4 inline-flex flex-wrap gap-1.5 rounded-xl border border-white/10 bg-white/5 p-1 backdrop-blur-sm">
+            {RANGE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setRange(opt.id)}
+                className={`rounded-lg px-3 py-1 font-display text-[11px] font-semibold tracking-wide transition ${
+                  range === opt.id
+                    ? 'bg-cyan-400/25 text-cyan-200 shadow-[0_0_12px_-3px_rgba(0,229,255,0.5)]'
+                    : 'text-blue-100/70 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex items-center gap-3 self-start rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 sm:self-center">
+        <div className="flex items-center gap-3 self-start rounded-2xl border border-white/15 bg-white/5 px-4 py-2.5 backdrop-blur-sm sm:self-center">
           <img
             src="/images/bluelock/rin.png"
             alt="Rin Itoshi"
@@ -249,11 +294,25 @@ const AnalyticsPage: React.FC = () => {
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={analytics.dailyFocusHours}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.18} />
+                <defs>
+                  <linearGradient id="blDailyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#00E5FF" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="rgb(var(--color-accent))" stopOpacity={0.65} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.14} />
                 <XAxis dataKey="label" fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis fontSize={11} tickLine={false} axisLine={false} unit="h" />
-                <Tooltip />
-                <Bar dataKey="hours" fill="rgb(var(--color-accent))" radius={[6, 6, 0, 0]} />
+                <Tooltip
+                  cursor={{ fill: 'rgba(0, 229, 255, 0.08)' }}
+                  contentStyle={{
+                    borderRadius: '14px',
+                    border: '1px solid rgba(0, 229, 255, 0.3)',
+                    backgroundColor: 'rgba(6, 14, 36, 0.92)',
+                    color: '#FFFFFF',
+                  }}
+                />
+                <Bar dataKey="hours" fill="url(#blDailyGrad)" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -267,11 +326,25 @@ const AnalyticsPage: React.FC = () => {
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={analytics.weeklyFocusTime}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.18} />
+                <defs>
+                  <linearGradient id="blWeeklyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#2DD4BF" stopOpacity={0.95} />
+                    <stop offset="100%" stopColor="#0D9488" stopOpacity={0.7} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.14} />
                 <XAxis dataKey="week" fontSize={12} tickLine={false} axisLine={false} />
                 <YAxis fontSize={12} tickLine={false} axisLine={false} unit="h" />
-                <Tooltip />
-                <Bar dataKey="hours" fill="#10B981" radius={[8, 8, 0, 0]} />
+                <Tooltip
+                  cursor={{ fill: 'rgba(45, 212, 191, 0.08)' }}
+                  contentStyle={{
+                    borderRadius: '14px',
+                    border: '1px solid rgba(45, 212, 191, 0.3)',
+                    backgroundColor: 'rgba(6, 14, 36, 0.92)',
+                    color: '#FFFFFF',
+                  }}
+                />
+                <Bar dataKey="hours" fill="url(#blWeeklyGrad)" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -290,19 +363,27 @@ const AnalyticsPage: React.FC = () => {
               <AreaChart data={analytics.monthlyTrend}>
                 <defs>
                   <linearGradient id="focusArea" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="rgb(var(--color-accent))" stopOpacity={0.35} />
+                    <stop offset="5%" stopColor="#00E5FF" stopOpacity={0.45} />
+                    <stop offset="65%" stopColor="rgb(var(--color-accent))" stopOpacity={0.14} />
                     <stop offset="95%" stopColor="rgb(var(--color-accent))" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.18} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.14} />
                 <XAxis dataKey="month" fontSize={12} tickLine={false} axisLine={false} />
                 <YAxis fontSize={12} tickLine={false} axisLine={false} unit="h" />
-                <Tooltip />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: '14px',
+                    border: '1px solid rgba(0, 229, 255, 0.3)',
+                    backgroundColor: 'rgba(6, 14, 36, 0.92)',
+                    color: '#FFFFFF',
+                  }}
+                />
                 <Area
                   type="monotone"
                   dataKey="hours"
-                  stroke="rgb(var(--color-accent))"
-                  strokeWidth={2.5}
+                  stroke="#00E5FF"
+                  strokeWidth={3}
                   fill="url(#focusArea)"
                 />
               </AreaChart>

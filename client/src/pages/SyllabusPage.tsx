@@ -411,16 +411,25 @@ const SyllabusPage: React.FC = () => {
 
                   <div className="flex items-center gap-4">
                     <div className="flex items-center gap-2.5">
-                      <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-100 sm:w-36 dark:bg-slate-800">
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
+                      <div className="h-2.5 w-28 overflow-hidden rounded-full bg-slate-200/80 sm:w-36 dark:bg-slate-800">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${prog.percent}%` }}
+                          transition={{ duration: 0.45, ease: 'easeOut' }}
+                          className="h-full rounded-full"
                           style={{
-                            width: `${prog.percent}%`,
                             backgroundColor: subject.color,
+                            boxShadow: prog.percent > 0 ? `0 0 12px ${subject.color}99` : undefined,
                           }}
                         />
                       </div>
-                      <span className="min-w-[44px] text-right text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      <span
+                        className={`min-w-[44px] text-right font-mono text-xs font-semibold ${
+                          prog.percent === 100
+                            ? 'text-cyan-500 dark:text-cyan-300'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
                         {prog.percent}%
                       </span>
                     </div>
@@ -470,7 +479,11 @@ const SyllabusPage: React.FC = () => {
                               e.stopPropagation();
                               void handleTopicDrop(subject, topic.id);
                             }}
-                            className="rounded-xl border border-slate-200/70 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/35"
+                            className={`rounded-xl border p-3.5 transition-all duration-200 ${
+                              topic.completed
+                                ? 'border-cyan-400/45 bg-cyan-500/5 shadow-[0_0_18px_-6px_rgba(0,229,255,0.45)] dark:bg-cyan-400/[0.06]'
+                                : 'border-slate-200/70 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-800/35'
+                            }`}
                           >
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2.5">
@@ -498,7 +511,7 @@ const SyllabusPage: React.FC = () => {
                                   onClick={() => void toggleTopic(subject, topic.id)}
                                   className={`flex h-5 w-5 items-center justify-center rounded-md border transition ${
                                     topic.completed
-                                      ? 'border-accent bg-accent text-white'
+                                      ? 'border-cyan-400 bg-accent text-white shadow-[0_0_12px_rgba(0,229,255,0.65)]'
                                       : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900'
                                   }`}
                                 >

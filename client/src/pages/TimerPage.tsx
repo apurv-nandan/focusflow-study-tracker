@@ -9,6 +9,7 @@ import {
   FiSkipForward,
   FiX,
 } from 'react-icons/fi';
+import { FloatingParticles } from '@/components/BlueLockEffects';
 import { NumberInput } from '@/components/NumberInput';
 import { ProgressRing } from '@/components/ProgressRing';
 import { useSettings } from '@/context/SettingsContext';
@@ -51,30 +52,62 @@ const TimerPage: React.FC = () => {
   const progress = totalSeconds > 0 ? ((totalSeconds - secondsLeft) / totalSeconds) * 100 : 0;
   const activeSubject = subjects.find((s) => s.id === selectedSubjectId);
 
+  const modeAuraClass =
+    mode === 'pomodoro'
+      ? 'from-blue-600/20 via-cyan-500/10 to-transparent'
+      : mode === 'shortBreak'
+        ? 'from-emerald-500/20 via-teal-400/10 to-transparent'
+        : 'from-violet-600/22 via-indigo-500/10 to-transparent';
+
+  const modeRingColor =
+    mode === 'pomodoro'
+      ? 'text-accent'
+      : mode === 'shortBreak'
+        ? 'text-emerald-400'
+        : 'text-violet-400';
+
   const timerBody = (
-    <div className="flex flex-col items-center">
-      {/* Mode Switcher */}
-      <div className="inline-flex rounded-2xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-800/70">
+    <div className="relative z-10 flex flex-col items-center">
+      {/* Animated Mode Switcher */}
+      <div className="inline-flex rounded-2xl border border-blue-200/80 bg-slate-100/85 p-1 backdrop-blur-md dark:border-cyan-500/20 dark:bg-[#0D1630]/85">
         {MODES.map((m) => (
           <button
             key={m}
             type="button"
             onClick={() => setMode(m)}
-            className={`rounded-xl px-4 py-2 text-xs font-medium transition sm:text-sm ${
+            className={`relative rounded-xl px-4 py-2 font-display text-xs font-semibold tracking-wide transition sm:text-sm ${
               mode === m
-                ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                ? 'text-slate-900 dark:text-white'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
+            {mode === m && (
+              <motion.span
+                layoutId="bl-timer-mode-pill"
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 -z-10 rounded-xl bg-white shadow-sm dark:border dark:border-cyan-400/35 dark:bg-accent/30 dark:shadow-[0_0_16px_-4px_rgba(0,229,255,0.45)]"
+              />
+            )}
             {TIMER_MODE_LABELS[m]}
           </button>
         ))}
       </div>
 
-      {/* Timer Ring */}
-      <div className="my-8">
-        <ProgressRing size={isFullscreen ? 310 : 260} strokeWidth={11} progress={progress}>
-          <span className="font-display text-xs font-bold tracking-widest text-accent uppercase">
+      {/* Centerpiece Timer Ring with Pulse Glow */}
+      <div className="relative my-8 flex items-center justify-center">
+        {status === 'running' && (
+          <span
+            aria-hidden="true"
+            className="bl-aura-pulse pointer-events-none absolute inset-0 -m-5 rounded-full bg-gradient-to-tr from-accent/25 via-cyan-400/20 to-transparent blur-2xl"
+          />
+        )}
+        <ProgressRing
+          size={isFullscreen ? 330 : 284}
+          strokeWidth={12}
+          progress={progress}
+          colorClass={modeRingColor}
+        >
+          <span className="font-display text-xs font-bold tracking-[0.2em] text-accent uppercase">
             {status === 'running'
               ? 'Flow Locked In'
               : status === 'paused'
@@ -84,7 +117,7 @@ const TimerPage: React.FC = () => {
           <span className="mt-1 font-display text-5xl font-bold tracking-tight text-slate-900 sm:text-6xl dark:text-white">
             {formatClock(secondsLeft)}
           </span>
-          <span className="mt-2 font-mono text-xs text-slate-500 dark:text-cyan-200/70">
+          <span className="mt-2 font-mono text-xs text-slate-500 dark:text-cyan-200/75">
             Set {completedPomodorosInCycle % settings.longBreakInterval} /{' '}
             {settings.longBreakInterval}
           </span>
@@ -169,12 +202,17 @@ const TimerPage: React.FC = () => {
 
   if (isFullscreen) {
     return (
-      <div className="bl-grid-bg fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#EEF3FC] p-6 dark:bg-[#050814]">
-        <div className="mb-4 text-center">
-          <p className="font-display text-xs font-bold tracking-widest text-accent uppercase">
+      <div className="bl-grid-bg fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#EEF3FC] p-6 dark:bg-[#040712]">
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,var(--tw-gradient-stops))] transition-all duration-700 ${modeAuraClass}`}
+        />
+        {status === 'running' && <FloatingParticles count={16} />}
+        <div className="relative z-10 mb-4 text-center">
+          <p className="font-display text-xs font-bold tracking-[0.2em] text-accent uppercase">
             Blue Lock Flow Mode
           </p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-slate-500 dark:text-cyan-100/75">
             {selectedSubjectName} · {selectedTopicName}
           </p>
         </div>
@@ -202,7 +240,12 @@ const TimerPage: React.FC = () => {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="apple-card flex items-center justify-center p-8 lg:col-span-2">
+        <div className="apple-card relative flex items-center justify-center overflow-hidden p-8 lg:col-span-2">
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,var(--tw-gradient-stops))] transition-all duration-700 ${modeAuraClass}`}
+          />
+          {status === 'running' && <FloatingParticles count={12} />}
           {timerBody}
         </div>
 

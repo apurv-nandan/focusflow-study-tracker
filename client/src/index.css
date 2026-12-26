@@ -20,35 +20,121 @@
   }
 
   body {
-    @apply bg-[#EEF3FC] text-slate-900 transition-colors duration-200 dark:bg-[#050814] dark:text-slate-100;
+    @apply bg-[#EEF3FC] text-slate-900 transition-colors duration-200 dark:bg-[#040712] dark:text-slate-100;
   }
 }
 
-/* Blue Lock Tactical Pitch Grid */
+/* Blue Lock Animated Tactical Pitch Grid */
+@keyframes bl-grid-drift {
+  0% {
+    background-position:
+      0 0,
+      0 0,
+      0 0,
+      0 0;
+  }
+  100% {
+    background-position:
+      0 0,
+      0 0,
+      44px 44px,
+      44px 44px;
+  }
+}
+
+@keyframes bl-pulse-ring {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes bl-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
 .bl-grid-bg {
   background-image:
-    radial-gradient(circle at 18% 12%, rgba(0, 102, 255, 0.14), transparent 38%),
-    radial-gradient(circle at 86% 80%, rgba(0, 229, 255, 0.1), transparent 36%),
+    radial-gradient(circle at 16% 12%, rgba(0, 102, 255, 0.14), transparent 38%),
+    radial-gradient(circle at 86% 80%, rgba(0, 229, 255, 0.11), transparent 36%),
     linear-gradient(to right, rgba(0, 102, 255, 0.055) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(0, 102, 255, 0.055) 1px, transparent 1px);
   background-size:
     100% 100%,
     100% 100%,
-    40px 40px,
-    40px 40px;
+    44px 44px,
+    44px 44px;
+  animation: bl-grid-drift 28s linear infinite;
 }
 
 .dark .bl-grid-bg {
   background-image:
-    radial-gradient(circle at 20% 10%, rgba(0, 102, 255, 0.22), transparent 42%),
-    radial-gradient(circle at 85% 85%, rgba(0, 229, 255, 0.12), transparent 40%),
-    linear-gradient(to right, rgba(0, 229, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 229, 255, 0.05) 1px, transparent 1px);
+    radial-gradient(circle at 18% 8%, rgba(0, 102, 255, 0.25), transparent 42%),
+    radial-gradient(circle at 86% 84%, rgba(0, 229, 255, 0.14), transparent 40%),
+    linear-gradient(to right, rgba(0, 229, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 229, 255, 0.055) 1px, transparent 1px);
   background-size:
     100% 100%,
     100% 100%,
-    40px 40px,
-    40px 40px;
+    44px 44px,
+    44px 44px;
+  animation: bl-grid-drift 28s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bl-grid-bg {
+    animation: none;
+  }
+}
+
+/* Mouse-follow spotlight + smooth 3D tilt wrapper */
+.bl-spotlight-card {
+  position: relative;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
+  will-change: transform;
+}
+
+.bl-spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--spotlight-opacity, 0);
+  transition: opacity 220ms ease;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    rgb(var(--color-accent) / 0.16),
+    transparent 60%
+  );
+  z-index: 1;
+}
+
+.bl-aura-pulse {
+  animation: bl-pulse-ring 3.6s ease-in-out infinite;
+}
+
+.bl-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.12) 25%,
+    rgba(0, 229, 255, 0.16) 50%,
+    rgba(148, 163, 184, 0.12) 75%
+  );
+  background-size: 200% 100%;
+  animation: bl-shimmer 1.8s ease-in-out infinite;
 }
 
 /* Minimalist tactical scrollbar */
@@ -62,21 +148,25 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 102, 255, 0.32);
+  background: rgba(0, 102, 255, 0.34);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 229, 255, 0.55);
+  background: rgba(0, 229, 255, 0.62);
 }
 
 @layer components {
   .apple-card {
-    @apply rounded-2xl border border-blue-200/80 bg-white/95 shadow-soft backdrop-blur-md transition-all duration-200 hover:border-accent/40 dark:border-cyan-500/20 dark:bg-[#0A1022]/90 dark:hover:border-cyan-400/40;
+    @apply relative rounded-2xl border border-blue-200/80 bg-white/90 shadow-soft backdrop-blur-xl transition-all duration-200 hover:border-accent/45 hover:shadow-soft-lg dark:border-cyan-500/20 dark:bg-[#081024]/85 dark:shadow-[0_8px_32px_-8px_rgba(0,0,0,0.6)] dark:hover:border-cyan-400/45 dark:hover:shadow-[0_12px_36px_-8px_rgb(var(--color-accent)/0.25)];
   }
 
   .bl-hero-card {
-    @apply relative overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-[#07112B] via-[#0A1738] to-[#050A18] text-white shadow-soft-lg;
+    @apply relative overflow-hidden rounded-2xl border border-cyan-400/30 bg-gradient-to-br from-[#060E24] via-[#09173B] to-[#040917] text-white shadow-[0_20px_50px_-14px_rgba(0,102,255,0.45)];
+  }
+
+  .bl-glass-nav {
+    @apply border border-blue-200/75 bg-white/75 shadow-[0_10px_30px_-10px_rgba(0,50,140,0.12)] backdrop-blur-xl dark:border-cyan-400/20 dark:bg-[#070F24]/75 dark:shadow-[0_12px_32px_-12px_rgba(0,0,0,0.7)];
   }
 
   .bl-badge {
@@ -84,14 +174,33 @@
   }
 
   .apple-input {
-    @apply w-full rounded-xl border border-blue-200/90 bg-slate-50/80 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/25 dark:border-slate-700/80 dark:bg-[#0E1730]/80 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-cyan-400 dark:focus:bg-[#111C3A];
+    @apply w-full rounded-xl border border-blue-200/90 bg-slate-50/80 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/25 dark:border-slate-700/80 dark:bg-[#0C1630]/85 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-cyan-400 dark:focus:bg-[#101C3D];
   }
 
   .apple-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 font-display text-sm font-semibold tracking-wide text-white shadow-neon transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl border border-cyan-300/30 bg-gradient-to-r from-accent via-blue-500 to-cyan-500 px-4 py-2.5 font-display text-sm font-semibold tracking-wide text-white shadow-[0_0_24px_-4px_rgb(var(--color-accent)/0.6)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-[0_0_32px_-2px_rgba(0,229,255,0.55)] active:translate-y-0 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .apple-btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      120deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.28) 50%,
+      transparent 80%
+    );
+    transform: translateX(-120%);
+    transition: transform 550ms ease;
+    pointer-events: none;
+  }
+
+  .apple-btn-primary:hover::after {
+    transform: translateX(120%);
   }
 
   .apple-btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200/90 bg-white/90 px-4 py-2.5 font-display text-sm font-semibold tracking-wide text-slate-700 shadow-sm transition hover:border-accent/40 hover:bg-blue-50/60 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-cyan-500/25 dark:bg-[#0E1730]/90 dark:text-slate-200 dark:hover:border-cyan-400/50 dark:hover:bg-[#142042];
+    @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl border border-blue-200/90 bg-white/85 px-4 py-2.5 font-display text-sm font-semibold tracking-wide text-slate-700 shadow-sm backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/50 hover:bg-blue-50/70 hover:shadow-[0_0_18px_-6px_rgb(var(--color-accent)/0.35)] active:translate-y-0 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:border-cyan-500/25 dark:bg-[#0D1630]/85 dark:text-slate-200 dark:hover:border-cyan-400/55 dark:hover:bg-[#132046];
   }
 }
