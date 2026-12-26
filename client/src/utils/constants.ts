@@ -1,18 +1,18 @@
 import { AmbientSoundId, Subject, TimerMode, UserSettings } from '@/types';
 
 export const ACCENT_COLORS = [
-  { name: 'Ocean Blue', hex: '#3B82F6', rgb: '59 130 246' },
-  { name: 'Indigo', hex: '#6366F1', rgb: '99 102 241' },
-  { name: 'Emerald', hex: '#10B981', rgb: '16 185 129' },
-  { name: 'Violet', hex: '#8B5CF6', rgb: '139 92 246' },
-  { name: 'Rose', hex: '#F43F5E', rgb: '244 63 94' },
-  { name: 'Amber', hex: '#F59E0B', rgb: '245 158 11' },
-  { name: 'Teal', hex: '#14B8A6', rgb: '20 184 166' },
+  { name: 'Isagi Ego Blue', hex: '#0066FF', rgb: '0 102 255' },
+  { name: 'Metavision Cyan', hex: '#06B6D4', rgb: '6 182 212' },
+  { name: 'Bachira Monster Gold', hex: '#F59E0B', rgb: '245 158 11' },
+  { name: 'Rin Flow Teal', hex: '#14B8A6', rgb: '20 184 166' },
+  { name: 'Nagi Aura Violet', hex: '#8B5CF6', rgb: '139 92 246' },
+  { name: 'Barou King Crimson', hex: '#F43F5E', rgb: '244 63 94' },
+  { name: 'Kaiser Impact Indigo', hex: '#6366F1', rgb: '99 102 241' },
 ] as const;
 
 export const DEFAULT_SETTINGS: UserSettings = {
   theme: 'system',
-  accentColor: '#3B82F6',
+  accentColor: '#0066FF',
   pomodoroDuration: 25,
   shortBreakDuration: 5,
   longBreakDuration: 15,
@@ -56,34 +56,77 @@ export const TIMER_MODE_LABELS: Record<TimerMode, string> = {
 
 export const MOTIVATIONAL_QUOTES: Array<{ text: string; author: string }> = [
   {
-    text: 'Deep focus is a superpower. Every uninterrupted block compounds your mastery.',
-    author: 'FocusFlow',
+    text: 'Become the world’s greatest egoist. Devour every distraction on the pitch.',
+    author: 'Jinpachi Ego — Blue Lock',
   },
   {
-    text: 'Success is the sum of small efforts, repeated day in and day out.',
-    author: 'Robert Collier',
+    text: 'Adapt, destroy your old limits, and reconstruct from zero until you enter Flow.',
+    author: 'Yoichi Isagi — Blue Lock',
   },
   {
-    text: 'It is not that I am so smart, it is just that I stay with problems longer.',
-    author: 'Albert Einstein',
+    text: 'A goal isn’t luck — it’s a winning formula you reproduce every single session.',
+    author: 'Yoichi Isagi — Metavision',
   },
   {
-    text: 'Discipline is choosing between what you want now and what you want most.',
-    author: 'Abraham Lincoln',
+    text: 'Flow awakens when the challenge matches your peak focus. Don’t settle for easy.',
+    author: 'Jinpachi Ego — Second Selection',
   },
   {
-    text: 'The secret of getting ahead is getting started.',
-    author: 'Mark Twain',
+    text: 'Follow the monster inside your curiosity and keep attacking the next problem.',
+    author: 'Meguru Bachira — Blue Lock',
   },
   {
-    text: 'Simplicity is about subtracting the obvious and adding the meaningful.',
-    author: 'John Maeda',
+    text: 'Discipline turns raw talent into a weapon no one on the field can ignore.',
+    author: 'Rin Itoshi — Blue Lock',
   },
   {
-    text: 'Focus on being productive instead of busy.',
-    author: 'Tim Ferriss',
+    text: 'The king doesn’t wait for passes. Create your own breakthrough.',
+    author: 'Shoei Barou — Blue Lock',
   },
 ];
+
+export interface BlueLockRankInfo {
+  rankNumber: number;
+  title: string;
+  stratum: string;
+  nextRankMinutes: number | null;
+  progressPercent: number;
+}
+
+export const getBlueLockRank = (totalMinutes: number): BlueLockRankInfo => {
+  const mins = Math.max(0, Math.round(totalMinutes));
+  const tiers = [
+    { min: 0, rank: 300, title: 'Unpolished Egoist', stratum: 'Stratum 5 · Building Z' },
+    { min: 60, rank: 240, title: 'First Selection Striker', stratum: 'Stratum 3 · Building V' },
+    { min: 180, rank: 150, title: 'Second Selection Survivor', stratum: '3v3 Rivalry Stage' },
+    { min: 360, rank: 75, title: 'Top 100 Contender', stratum: 'Third Selection · Tryouts' },
+    { min: 600, rank: 35, title: 'Blue Lock Eleven', stratum: 'U-20 Starting Lineup' },
+    { min: 1200, rank: 11, title: 'Metavision Awakened', stratum: 'Neo Egoist League' },
+    { min: 2400, rank: 1, title: "World's Best Striker", stratum: 'Rank #1 · Absolute Flow' },
+  ];
+
+  let idx = 0;
+  for (let i = tiers.length - 1; i >= 0; i -= 1) {
+    if (mins >= tiers[i].min) {
+      idx = i;
+      break;
+    }
+  }
+
+  const current = tiers[idx];
+  const next = tiers[idx + 1];
+  const progressPercent = next
+    ? Math.min(100, Math.round(((mins - current.min) / (next.min - current.min)) * 100))
+    : 100;
+
+  return {
+    rankNumber: current.rank,
+    title: current.title,
+    stratum: current.stratum,
+    nextRankMinutes: next ? next.min : null,
+    progressPercent,
+  };
+};
 
 export const getRandomQuote = (): { text: string; author: string } => {
   return MOTIVATIONAL_QUOTES[Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length)];
@@ -112,11 +155,11 @@ export const formatMinutesHuman = (minutes: number): string => {
 
 export const hexToRgbTuple = (hex: string): string => {
   const clean = hex.replace('#', '');
-  if (clean.length !== 6) return '59 130 246';
+  if (clean.length !== 6) return '0 102 255';
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
-  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '59 130 246';
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '0 102 255';
   return `${r} ${g} ${b}`;
 };
 

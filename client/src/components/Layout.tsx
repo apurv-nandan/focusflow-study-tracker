@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   FiBarChart2,
   FiBookOpen,
@@ -18,15 +18,19 @@ import {
   FiTarget,
   FiVolume2,
   FiX,
+  FiZap,
 } from 'react-icons/fi';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { BlueLockEmblem } from '@/components/BlueLockEmblem';
 import { FloatingTimerWidget } from '@/components/FloatingTimerWidget';
 import { SearchModal } from '@/components/SearchModal';
 import { useAmbientSound } from '@/context/AmbientSoundContext';
 import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
+import { useStudyData } from '@/context/StudyDataContext';
 import { useTimerActions } from '@/context/TimerContext';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { formatMinutesHuman, getBlueLockRank } from '@/utils/constants';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: FiHome },
@@ -45,10 +49,18 @@ export const Layout: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { resolvedTheme, updateSettings } = useSettings();
+  const { sessions, backendOnline } = useStudyData();
   const { toggleStartPause, isFullscreen, setIsFullscreen } = useTimerActions();
   const { isPlaying, togglePlay } = useAmbientSound();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+
+  const totalFocusMinutes = useMemo(
+    () =>
+      sessions.filter((s) => s.mode === 'pomodoro').reduce((acc, s) => acc + s.durationMinutes, 0),
+    [sessions]
+  );
+  const rankInfo = useMemo(() => getBlueLockRank(totalFocusMinutes), [totalFocusMinutes]);
 
   useKeyboardShortcuts({
     onToggleTimer: toggleStartPause,
@@ -74,14 +86,14 @@ export const Layout: React.FC = () => {
     <div className="flex h-full flex-col justify-between gap-4 p-4">
       <div>
         <div className="mb-6 flex items-center gap-3 px-2 pt-1">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-white shadow-sm">
-            <FiClock className="h-5 w-5" />
-          </div>
+          <BlueLockEmblem size={38} />
           <div>
-            <p className="text-base font-semibold tracking-tight text-slate-900 dark:text-white">
-              FocusFlow
+            <p className="font-display text-base font-bold tracking-wider text-slate-900 uppercase dark:text-white">
+              BLUE LOCK
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">Study & Focus</p>
+            <p className="font-mono text-[10px] tracking-widest text-accent uppercase">
+              FocusFlow Arena
+            </p>
           </div>
         </div>
 
@@ -125,7 +137,7 @@ export const Layout: React.FC = () => {
 
       <div className="space-y-3">
         {user && (
-          <div className="rounded-2xl border border-slate-200/80 bg-white/70 p-3 dark:border-slate-800 dark:bg-slate-800/50">
+          <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 to-white p-3.5 dark:border-cyan-500/25 dark:from-[#0D1A3B] dark:to-[#081024]">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
@@ -135,16 +147,37 @@ export const Layout: React.FC = () => {
                   @{user.loginId}
                 </p>
               </div>
-              {user.role === 'admin' && (
-                <span className="shrink-0 rounded-md bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent uppercase">
-                  Admin
-                </span>
-              )}
+              <span className="shrink-0 rounded-lg border border-accent/35 bg-accent-soft px-2 py-0.5 font-display text-[11px] font-bold tracking-wider text-accent">
+                BL #{rankInfo.rankNumber}
+              </span>
             </div>
+
+            <div className="mt-2.5 flex items-center justify-between text-[10px] text-slate-500 dark:text-cyan-200/75">
+              <span className="flex items-center gap-1 truncate font-medium">
+                <FiZap className="h-3 w-3 text-accent" />
+                {rankInfo.title}
+              </span>
+              <span className="font-mono">{formatMinutesHuman(totalFocusMinutes)}</span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-accent to-cyan-400 transition-all duration-500"
+                style={{ width: `${rankInfo.progressPercent}%` }}
+              />
+            </div>
+
+            {user.role === 'admin' && (
+              <div className="mt-2">
+                <span className="inline-block rounded-md bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent uppercase">
+                  Facility Admin
+                </span>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <FiLogOut className="h-3.5 w-3.5" />
               Sign Out
@@ -180,9 +213,9 @@ export const Layout: React.FC = () => {
   );
 
   return (
-    <div className="flex min-h-screen bg-[#F8F9FB] text-slate-900 dark:bg-[#0B0D12] dark:text-slate-100">
+    <div className="bl-grid-bg flex min-h-screen bg-[#EEF3FC] text-slate-900 dark:bg-[#050814] dark:text-slate-100">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200/80 bg-white/80 backdrop-blur-md lg:block dark:border-slate-800/80 dark:bg-slate-900/70">
+      <aside className="hidden w-64 shrink-0 border-r border-blue-200/80 bg-white/85 backdrop-blur-md lg:block dark:border-cyan-500/20 dark:bg-[#070D1F]/85">
         <div className="sticky top-0 h-screen overflow-y-auto">{SidebarContent}</div>
       </aside>
 
@@ -201,7 +234,7 @@ export const Layout: React.FC = () => {
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-              className="h-full w-64 overflow-y-auto bg-white shadow-xl dark:bg-slate-900"
+              className="h-full w-64 overflow-y-auto bg-white shadow-xl dark:bg-[#070D1F]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-end px-4 pt-3">
@@ -222,7 +255,7 @@ export const Layout: React.FC = () => {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/80 bg-[#F8F9FB]/85 px-4 backdrop-blur-md sm:px-8 dark:border-slate-800/80 dark:bg-[#0B0D12]/85">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-blue-200/80 bg-[#EEF3FC]/85 px-4 backdrop-blur-md sm:px-8 dark:border-cyan-500/20 dark:bg-[#050814]/85">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -235,10 +268,10 @@ export const Layout: React.FC = () => {
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="flex items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-sm text-slate-400 shadow-sm transition hover:border-slate-300 sm:w-72 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
+              className="flex items-center gap-2.5 rounded-xl border border-blue-200/90 bg-white/95 px-3.5 py-2 text-sm text-slate-400 shadow-sm transition hover:border-accent/50 sm:w-72 dark:border-cyan-500/25 dark:bg-[#0A1228] dark:hover:border-cyan-400/50"
             >
-              <FiSearch className="h-4 w-4" />
-              <span className="flex-1 text-left">Search anything...</span>
+              <FiSearch className="h-4 w-4 text-accent" />
+              <span className="flex-1 text-left">Search drills, notes, syllabus...</span>
               <kbd className="hidden rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 sm:inline dark:bg-slate-800 dark:text-slate-400">
                 Ctrl K
               </kbd>
@@ -246,6 +279,14 @@ export const Layout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
+            <span className="hidden items-center gap-1.5 rounded-full border border-accent/30 bg-accent-soft px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider text-accent uppercase md:inline-flex">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  backendOnline ? 'animate-pulse bg-cyan-400' : 'bg-amber-400'
+                }`}
+              />
+              {backendOnline ? 'Blue Lock Sync Live' : 'Offline Solo Mode'}
+            </span>
             <button
               type="button"
               onClick={togglePlay}

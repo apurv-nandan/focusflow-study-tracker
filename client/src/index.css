@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  --color-accent: 59 130 246;
+  --color-accent: 0 102 255;
 }
 
 @layer base {
@@ -20,11 +20,38 @@
   }
 
   body {
-    @apply bg-[#F8F9FB] text-slate-900 transition-colors duration-200 dark:bg-[#0B0D12] dark:text-slate-100;
+    @apply bg-[#EEF3FC] text-slate-900 transition-colors duration-200 dark:bg-[#050814] dark:text-slate-100;
   }
 }
 
-/* Minimalist scrollbar */
+/* Blue Lock Tactical Pitch Grid */
+.bl-grid-bg {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(0, 102, 255, 0.14), transparent 38%),
+    radial-gradient(circle at 86% 80%, rgba(0, 229, 255, 0.1), transparent 36%),
+    linear-gradient(to right, rgba(0, 102, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 102, 255, 0.055) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    40px 40px,
+    40px 40px;
+}
+
+.dark .bl-grid-bg {
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(0, 102, 255, 0.22), transparent 42%),
+    radial-gradient(circle at 85% 85%, rgba(0, 229, 255, 0.12), transparent 40%),
+    linear-gradient(to right, rgba(0, 229, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 229, 255, 0.05) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    40px 40px,
+    40px 40px;
+}
+
+/* Minimalist tactical scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -35,28 +62,36 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
+  background: rgba(0, 102, 255, 0.32);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.55);
+  background: rgba(0, 229, 255, 0.55);
 }
 
 @layer components {
   .apple-card {
-    @apply rounded-2xl border border-slate-200/80 bg-white/95 shadow-soft backdrop-blur-sm transition-all duration-200 dark:border-slate-800/80 dark:bg-slate-900/90;
+    @apply rounded-2xl border border-blue-200/80 bg-white/95 shadow-soft backdrop-blur-md transition-all duration-200 hover:border-accent/40 dark:border-cyan-500/20 dark:bg-[#0A1022]/90 dark:hover:border-cyan-400/40;
+  }
+
+  .bl-hero-card {
+    @apply relative overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-[#07112B] via-[#0A1738] to-[#050A18] text-white shadow-soft-lg;
+  }
+
+  .bl-badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent-soft px-2.5 py-0.5 font-display text-[11px] font-semibold tracking-wider text-accent uppercase;
   }
 
   .apple-input {
-    @apply w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/20 dark:border-slate-700/80 dark:bg-slate-800/60 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:bg-slate-800;
+    @apply w-full rounded-xl border border-blue-200/90 bg-slate-50/80 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-accent focus:bg-white focus:ring-2 focus:ring-accent/25 dark:border-slate-700/80 dark:bg-[#0E1730]/80 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:border-cyan-400 dark:focus:bg-[#111C3A];
   }
 
   .apple-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 font-display text-sm font-semibold tracking-wide text-white shadow-neon transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .apple-btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/70;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200/90 bg-white/90 px-4 py-2.5 font-display text-sm font-semibold tracking-wide text-slate-700 shadow-sm transition hover:border-accent/40 hover:bg-blue-50/60 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-cyan-500/25 dark:bg-[#0E1730]/90 dark:text-slate-200 dark:hover:border-cyan-400/50 dark:hover:bg-[#142042];
   }
 }

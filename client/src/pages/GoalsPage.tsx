@@ -110,12 +110,12 @@ const GoalsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
-            Study Goals
+          <span className="bl-badge mb-1.5">Blue Lock // Egoist Targets</span>
+          <h1 className="font-display text-2xl font-bold tracking-wide text-slate-900 uppercase dark:text-white">
+            Egoist Study Goals
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Set daily, weekly, and monthly focus targets. Reaching your daily goal triggers a
-            celebration.
+            Lock in daily, weekly, and monthly targets to climb the Blue Lock rankings.
           </p>
         </div>
         {progress.dailyPercent >= 100 && (
@@ -148,7 +148,7 @@ const GoalsPage: React.FC = () => {
                 progress={ring.percent}
                 colorClass={ring.color}
               >
-                <span className="text-2xl font-bold text-slate-900 dark:text-white">
+                <span className="font-display text-2xl font-bold text-slate-900 dark:text-white">
                   {ring.percent}%
                 </span>
                 <span className="text-xs text-slate-500">{formatMinutesHuman(ring.current)}</span>

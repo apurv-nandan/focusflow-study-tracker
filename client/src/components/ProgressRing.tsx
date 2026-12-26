@@ -40,6 +40,7 @@ export const ProgressRing: React.FC<ProgressRingProps> = React.memo(
             strokeDasharray={circumference}
             strokeDashoffset={offset}
             strokeLinecap="round"
+            style={{ filter: 'drop-shadow(0 0 8px rgb(var(--color-accent) / 0.55))' }}
             className={`${colorClass} transition-all duration-500 ease-out`}
           />
         </svg>

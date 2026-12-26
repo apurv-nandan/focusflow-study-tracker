@@ -73,14 +73,18 @@ const TimerPage: React.FC = () => {
       {/* Timer Ring */}
       <div className="my-8">
         <ProgressRing size={isFullscreen ? 310 : 260} strokeWidth={11} progress={progress}>
-          <span className="text-xs font-medium tracking-widest text-slate-400 uppercase">
-            {TIMER_MODE_LABELS[mode]}
+          <span className="font-display text-xs font-bold tracking-widest text-accent uppercase">
+            {status === 'running'
+              ? 'Flow Locked In'
+              : status === 'paused'
+                ? 'Halftime Paused'
+                : TIMER_MODE_LABELS[mode]}
           </span>
-          <span className="mt-1 font-mono text-5xl font-semibold tracking-tight text-slate-900 sm:text-6xl dark:text-white">
+          <span className="mt-1 font-display text-5xl font-bold tracking-tight text-slate-900 sm:text-6xl dark:text-white">
             {formatClock(secondsLeft)}
           </span>
-          <span className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            Cycle {completedPomodorosInCycle % settings.longBreakInterval} /{' '}
+          <span className="mt-2 font-mono text-xs text-slate-500 dark:text-cyan-200/70">
+            Set {completedPomodorosInCycle % settings.longBreakInterval} /{' '}
             {settings.longBreakInterval}
           </span>
         </ProgressRing>
@@ -135,10 +139,11 @@ const TimerPage: React.FC = () => {
             className="mt-8 flex max-w-lg items-start justify-between gap-4 rounded-2xl border border-accent/20 bg-accent-soft px-5 py-4 text-left"
           >
             <div>
+              <span className="bl-badge mb-2">Goal Scored // Focus Logged</span>
               <p className="text-sm font-medium text-slate-900 dark:text-white">
                 &ldquo;{lastQuote.text}&rdquo;
               </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs text-slate-500 dark:text-cyan-200/70">
                 — {lastQuote.author}
               </p>
             </div>
@@ -158,10 +163,10 @@ const TimerPage: React.FC = () => {
 
   if (isFullscreen) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#F8F9FB] p-6 dark:bg-[#0B0D12]">
+      <div className="bl-grid-bg fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#EEF3FC] p-6 dark:bg-[#050814]">
         <div className="mb-4 text-center">
-          <p className="text-xs font-medium tracking-wider text-accent uppercase">
-            Fullscreen Focus Mode
+          <p className="font-display text-xs font-bold tracking-widest text-accent uppercase">
+            Blue Lock Flow Mode
           </p>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {selectedSubjectName} · {selectedTopicName}
@@ -174,17 +179,20 @@ const TimerPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
-          Pomodoro Focus Timer
-        </h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Press{' '}
-          <kbd className="rounded bg-slate-200 px-1.5 py-0.5 text-xs dark:bg-slate-800">
-            Ctrl+Space
-          </kbd>{' '}
-          anytime to start or pause.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="bl-badge mb-1.5">Blue Lock // Flow Arena</span>
+          <h1 className="font-display text-2xl font-bold tracking-wide text-slate-900 uppercase dark:text-white">
+            Flow State Match Clock
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Press{' '}
+            <kbd className="rounded bg-slate-200 px-1.5 py-0.5 text-xs dark:bg-slate-800">
+              Ctrl+Space
+            </kbd>{' '}
+            anytime to start or pause your focus block.
+          </p>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">

@@ -23,12 +23,13 @@ export const FloatingTimerWidget: React.FC = React.memo(() => {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 24, scale: 0.95 }}
           aria-label="Floating Pomodoro Timer"
-          className="fixed right-5 bottom-5 z-40 w-72 rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-soft-lg backdrop-blur-md dark:border-slate-700/80 dark:bg-slate-900/95"
+          className="fixed right-5 bottom-5 z-40 w-72 rounded-2xl border border-accent/35 bg-white/95 p-4 shadow-soft-lg backdrop-blur-md dark:border-cyan-400/30 dark:bg-[#091128]/95"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
-              <span className="text-[11px] font-semibold tracking-wider text-accent uppercase">
-                {TIMER_MODE_LABELS[mode]}
+              <span className="flex items-center gap-1.5 font-display text-[11px] font-bold tracking-wider text-accent uppercase">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400" />
+                {TIMER_MODE_LABELS[mode]} · Flow
               </span>
               <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                 {selectedSubjectName}

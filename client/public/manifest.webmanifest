@@ -1,13 +1,13 @@
 {
   "id": "/",
-  "name": "FocusFlow — Minimalist Focus & Study Tracker",
-  "short_name": "FocusFlow",
-  "description": "Calm, offline-first Pomodoro timer, syllabus tracker, study planner, notes, and focus analytics.",
+  "name": "BLUE LOCK × FocusFlow — Egoist Study Arena",
+  "short_name": "BlueLock Focus",
+  "description": "Blue Lock anime-themed Pomodoro focus timer, syllabus tracker, study planner, and telemetry arena.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F8F9FB",
-  "theme_color": "#3B82F6",
+  "background_color": "#050814",
+  "theme_color": "#0066FF",
   "orientation": "portrait-primary",
   "categories": ["productivity", "education"],
   "icons": [

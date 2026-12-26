@@ -3,19 +3,28 @@ import React, { useMemo } from 'react';
 import { FiArrowRight, FiCheckCircle, FiClock, FiPlay, FiZap } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { BlueLockEmblem } from '@/components/BlueLockEmblem';
 import { LoadingState } from '@/components/StateFeedback';
+import { useAuth } from '@/context/AuthContext';
 import { useStudyData } from '@/context/StudyDataContext';
 import { useTimerActions } from '@/context/TimerContext';
-import { computeStreaks, formatMinutesHuman, toLocalDateKey } from '@/utils/constants';
+import {
+  computeStreaks,
+  formatMinutesHuman,
+  getBlueLockRank,
+  toLocalDateKey,
+} from '@/utils/constants';
 
 const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { isLoading, sessions, tasks, goals } = useStudyData();
   const { startIfIdle } = useTimerActions();
 
   const stats = useMemo(() => {
     const todayKey = toLocalDateKey();
     const focusSessions = sessions.filter((s) => s.mode === 'pomodoro');
+    const totalMinutes = focusSessions.reduce((acc, s) => acc + s.durationMinutes, 0);
     const todaySessions = focusSessions.filter((s) => s.date === todayKey);
     const todayMinutes = todaySessions.reduce((acc, s) => acc + s.durationMinutes, 0);
     const { currentStreak } = computeStreaks(focusSessions.map((s) => s.date));
@@ -41,9 +50,11 @@ const DashboardPage: React.FC = () => {
     return {
       todaySessionCount: todaySessions.length,
       todayMinutes,
+      totalMinutes,
       currentStreak,
       completedTasksToday,
       weeklyData,
+      rank: getBlueLockRank(totalMinutes),
     };
   }, [sessions, tasks]);
 
@@ -88,21 +99,64 @@ const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-            Welcome back
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Stay calm, protect your focus blocks, and make steady progress today.
-          </p>
+      {/* Blue Lock Striker Command Banner */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bl-hero-card p-6 sm:p-7"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-16 -right-12 h-56 w-56 rounded-full bg-cyan-400/20 blur-3xl"
+        />
+        <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-center">
+          <div className="flex items-start gap-4">
+            <BlueLockEmblem size={52} />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-400/15 px-2.5 py-0.5 font-display text-[11px] font-bold tracking-wider text-cyan-300 uppercase">
+                  BL Rank #{stats.rank.rankNumber}
+                </span>
+                <span className="font-mono text-[11px] tracking-wider text-blue-200/80 uppercase">
+                  {stats.rank.stratum}
+                </span>
+              </div>
+              <h1 className="mt-2 font-display text-2xl font-bold tracking-wide text-white uppercase sm:text-3xl">
+                {user ? `${user.name}'s Ego Arena` : 'Striker Command Deck'}
+              </h1>
+              <p className="mt-1 text-sm text-blue-100/80">
+                {stats.rank.title} · Lock in your focus blocks and devour today&apos;s targets.
+              </p>
+
+              <div className="mt-3 max-w-sm">
+                <div className="mb-1 flex items-center justify-between font-mono text-[11px] text-cyan-200/80">
+                  <span>Total Focus: {formatMinutesHuman(stats.totalMinutes)}</span>
+                  <span>
+                    {stats.rank.nextRankMinutes
+                      ? `Next Tier: ${formatMinutesHuman(stats.rank.nextRankMinutes)}`
+                      : 'Max Egoist Rank'}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-blue-400 to-cyan-300 transition-all duration-500"
+                    style={{ width: `${stats.rank.progressPercent}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleQuickStart}
+            className="apple-btn-primary shrink-0 px-6 py-3.5 text-sm uppercase"
+          >
+            <FiPlay className="h-4 w-4" />
+            Enter Flow Match
+          </button>
         </div>
-        <button type="button" onClick={handleQuickStart} className="apple-btn-primary px-5 py-3">
-          <FiPlay className="h-4 w-4" />
-          Quick Start Focus
-        </button>
-      </div>
+      </motion.section>
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -124,7 +178,7 @@ const DashboardPage: React.FC = () => {
                   <Icon className="h-4 w-4" />
                 </span>
               </div>
-              <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+              <p className="mt-3 font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                 {card.value}
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{card.sub}</p>
@@ -143,8 +197,8 @@ const DashboardPage: React.FC = () => {
         >
           <div className="mb-5 flex items-center justify-between">
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Weekly Progress
+              <h2 className="font-display text-base font-bold tracking-wide text-slate-900 uppercase dark:text-white">
+                Weekly Pitch Output
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Focus minutes over the last 7 days
@@ -190,8 +244,8 @@ const DashboardPage: React.FC = () => {
           className="apple-card p-6 lg:col-span-2"
         >
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              Recent Activity
+            <h2 className="font-display text-base font-bold tracking-wide text-slate-900 uppercase dark:text-white">
+              Recent Match Log
             </h2>
             <button
               type="button"

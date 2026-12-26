@@ -144,11 +144,12 @@ const AnalyticsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
-          Focus Analytics
+        <span className="bl-badge mb-1.5">Blue Lock // Metavision Telemetry</span>
+        <h1 className="font-display text-2xl font-bold tracking-wide text-slate-900 uppercase dark:text-white">
+          Metavision Analytics
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Visualize your study rhythm, streaks, and subject distribution.
+          Analyze your spatial focus patterns, Flow streaks, and weapon mastery.
         </p>
       </div>
 

@@ -1,11 +1,13 @@
 import React from 'react';
 
 export const LoadingState: React.FC<{ label?: string }> = ({
-  label = 'Loading your study space...',
+  label = 'Initializing Blue Lock HUD...',
 }) => (
   <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 p-8 text-center">
-    <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-accent dark:border-slate-700 dark:border-t-accent" />
-    <p className="text-sm text-slate-500 dark:text-slate-400">{label}</p>
+    <div className="h-9 w-9 animate-spin rounded-full border-2 border-blue-200 border-t-accent shadow-neon dark:border-cyan-500/25 dark:border-t-cyan-400" />
+    <p className="font-display text-sm font-medium tracking-wide text-slate-600 dark:text-cyan-200/80">
+      {label}
+    </p>
   </div>
 );
 

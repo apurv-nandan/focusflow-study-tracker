@@ -1,17 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="32" fill="#3B82F6" />
-  <circle cx="64" cy="64" r="36" stroke="#FFFFFF" stroke-width="8" stroke-opacity="0.28" />
-  <path
-    d="M64 28 A36 36 0 1 1 32.8 82"
-    stroke="#FFFFFF"
-    stroke-width="8"
-    stroke-linecap="round"
-  />
-  <path
-    d="M64 44 V64 L78 72"
-    stroke="#FFFFFF"
-    stroke-width="8"
-    stroke-linecap="round"
+  <defs>
+    <linearGradient id="blBg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#050B1C" />
+      <stop offset="100%" stop-color="#0A1B47" />
+    </linearGradient>
+    <linearGradient id="blGlow" x1="24" y1="20" x2="104" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00E5FF" />
+      <stop offset="55%" stop-color="#0066FF" />
+      <stop offset="100%" stop-color="#6366F1" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#blBg)" />
+  <rect x="3" y="3" width="122" height="122" rx="28" stroke="url(#blGlow)" stroke-opacity="0.45" stroke-width="2" />
+  <!-- Blue Lock Pentagon Lock Core -->
+  <polygon
+    points="64,18 106,48 90,98 38,98 22,48"
+    stroke="url(#blGlow)"
+    stroke-width="6"
     stroke-linejoin="round"
+    fill="#0066FF"
+    fill-opacity="0.14"
   />
+  <polygon
+    points="64,34 89,52 79,83 49,83 39,52"
+    stroke="#00E5FF"
+    stroke-width="3"
+    stroke-linejoin="round"
+    stroke-opacity="0.85"
+  />
+  <circle cx="64" cy="61" r="8" fill="#00E5FF" />
+  <path d="M64 69 L60 80 H68 Z" fill="#FFFFFF" />
 </svg>

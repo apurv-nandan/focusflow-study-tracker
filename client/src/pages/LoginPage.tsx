@@ -1,17 +1,9 @@
 import { motion } from 'framer-motion';
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  FiAlertCircle,
-  FiClock,
-  FiEye,
-  FiEyeOff,
-  FiLock,
-  FiMail,
-  FiShield,
-  FiUser,
-} from 'react-icons/fi';
+import { FiAlertCircle, FiEye, FiEyeOff, FiLock, FiMail, FiShield, FiUser } from 'react-icons/fi';
 import { FcGoogle } from 'react-icons/fc';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { BlueLockEmblem } from '@/components/BlueLockEmblem';
 import { useAuth } from '@/context/AuthContext';
 
 declare global {
@@ -139,27 +131,36 @@ const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F8F9FB] px-4 py-10 dark:bg-[#0B0D12]">
+    <div className="bl-grid-bg relative flex min-h-screen items-center justify-center overflow-hidden bg-[#EEF3FC] px-4 py-10 dark:bg-[#050814]">
+      {/* Blue Lock Ambient Aura */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-32 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-blue-600/20 blur-3xl dark:bg-blue-500/25"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-0 -bottom-32 h-80 w-80 rounded-full bg-cyan-400/15 blur-3xl"
+      />
+
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="w-full max-w-md"
+        className="relative z-10 w-full max-w-md"
       >
         {/* Brand Header */}
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-white shadow-soft">
-            <FiClock className="h-6 w-6" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
-            FocusFlow
+        <div className="mb-7 flex flex-col items-center text-center">
+          <BlueLockEmblem size={56} className="mb-3" />
+          <span className="bl-badge mb-2">Project Blue Lock // Striker Gate</span>
+          <h1 className="font-display text-2xl font-bold tracking-wider text-slate-900 uppercase sm:text-3xl dark:text-white">
+            FocusFlow Arena
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Minimalist Focus &amp; Study Tracker
+          <p className="mt-1.5 max-w-xs text-xs text-slate-600 sm:text-sm dark:text-cyan-100/75">
+            Awaken your Ego. Lock into Flow and climb from Rank #300 to #1.
           </p>
         </div>
 
-        <div className="apple-card p-6 sm:p-8">
+        <div className="apple-card border-blue-300/60 p-6 shadow-soft-lg sm:p-8 dark:border-cyan-400/25">
           {/* Mode Tabs */}
           <div className="mb-6 grid grid-cols-2 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800/80">
             <button

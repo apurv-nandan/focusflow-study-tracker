@@ -79,7 +79,8 @@ const SettingsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
+          <span className="bl-badge mb-1.5">Blue Lock // Egoist Config</span>
+          <h1 className="font-display text-2xl font-bold tracking-wide text-slate-900 uppercase dark:text-white">
             Settings
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
