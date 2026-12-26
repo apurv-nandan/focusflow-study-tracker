@@ -175,11 +175,12 @@ const LoginPage: React.FC = () => {
             </span>
           </div>
 
-          <div className="relative mx-auto my-2 flex h-[320px] w-full max-w-[300px] items-end justify-center overflow-hidden">
+          <div className="relative mx-auto my-2 flex h-[310px] w-full max-w-[300px] items-start justify-center overflow-hidden">
             <img
               key={featuredStriker.id}
               src={featuredStriker.image}
               alt={featuredStriker.name}
+              style={featuredStriker.id === 'isagi' ? { clipPath: 'inset(0 0 12% 0)' } : undefined}
               className="h-[345px] w-full object-contain object-top drop-shadow-[0_12px_28px_rgba(0,102,255,0.45)] transition-all duration-300"
             />
           </div>
